@@ -18,6 +18,7 @@ const LibrarianDashboard = lazy(() => import('./features/librarian/LibrarianDash
 const ManageBooksPage = lazy(() => import('./features/librarian/ManageBooksPage'))
 const CopiesPage = lazy(() => import('./features/librarian/CopiesPage'))
 const DeskPage = lazy(() => import('./features/librarian/DeskPage'))
+const StaffLoansPage = lazy(() => import('./features/librarian/StaffLoansPage'))
 const StaffReservationsPage = lazy(() => import('./features/librarian/StaffReservationsPage'))
 const StaffFinesPage = lazy(() => import('./features/librarian/StaffFinesPage'))
 const StaffSeatsPage = lazy(() => import('./features/librarian/StaffSeatsPage'))
@@ -49,6 +50,7 @@ export default function App() {
             <Route path="/librarian/books" element={<ManageBooksPage />} />
             <Route path="/librarian/books/:id" element={<CopiesPage />} />
             <Route path="/librarian/desk" element={<DeskPage />} />
+            <Route path="/librarian/loans" element={<StaffLoansPage />} />
             <Route path="/librarian/reservations" element={<StaffReservationsPage />} />
             <Route path="/librarian/fines" element={<StaffFinesPage />} />
             <Route path="/librarian/seats" element={<StaffSeatsPage />} />

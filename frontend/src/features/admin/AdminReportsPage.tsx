@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { statisticsApi } from '../../api/admin'
+import type { CirculationStats } from '../../api/types'
 import { BarSeriesChart, COLORS } from '../../components/charts/Charts'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
@@ -11,6 +13,18 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatCard } from '../../components/ui/StatCard'
 import { checkDateRange, lastDays } from '../../lib/dateRange'
 import { formatDay, formatHour, formatHours, formatMoney } from '../../lib/format'
+
+function exportCirculationCsv(data: CirculationStats) {
+  const header = 'Date,Loans Issued,Loans Returned,Fines Raised,Fines Amount\n'
+  const rows = data.daily.map((d) => `${d.date},${d.loansIssued},${d.loansReturned},${d.finesRaised},${d.finesAmount}`).join('\n')
+  const blob = new Blob([header + rows], { type: 'text/csv' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `circulation-${data.from}-${data.to}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 const PRESETS = [
   { label: 'Last 7 days', days: 7 },
@@ -62,9 +76,17 @@ export default function AdminReportsPage() {
       {valid && (
         <>
           <section aria-labelledby="circulation-heading" className="mb-10">
-            <h2 id="circulation-heading" className="mb-4 text-lg font-semibold text-slate-900">
-              Circulation
-            </h2>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 id="circulation-heading" className="text-lg font-semibold text-slate-900">
+                Circulation
+              </h2>
+              {circulation.data && (
+                <Button variant="secondary" onClick={() => exportCirculationCsv(circulation.data!)}>
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  Export CSV
+                </Button>
+              )}
+            </div>
             {circulation.isPending ? (
               <Skeleton className="h-64" />
             ) : circulation.isError ? (

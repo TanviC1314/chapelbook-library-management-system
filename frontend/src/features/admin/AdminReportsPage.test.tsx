@@ -152,6 +152,32 @@ describe('AdminReportsPage', () => {
     expect(api.callsTo('GET', '/statistics/circulation')).toHaveLength(before)
   })
 
+  it('shows the Export CSV button once circulation data is loaded and downloads a file on click', async () => {
+    renderPage()
+    const btn = await screen.findByRole('button', { name: /Export CSV/i })
+    expect(btn).toBeInTheDocument()
+
+    const createObjectURL = vi.fn(() => 'blob:mock-url')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+
+    const link = { click: vi.fn(), href: '', download: '' }
+    const originalCreateElement = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      if (tagName === 'a') return link as unknown as HTMLElement
+      return originalCreateElement(tagName)
+    })
+
+    await userEvent.click(btn)
+
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    const [blob] = createObjectURL.mock.calls[0] as unknown as [Blob]
+    expect(blob.type).toBe('text/csv')
+    expect(link.download).toMatch(/^circulation-2030-03-01-2030-03-03\.csv$/)
+    expect(link.click).toHaveBeenCalledOnce()
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url')
+  })
+
   it('shows an empty state when nothing was lent', async () => {
     renderPage({
       'GET /statistics/circulation': json(makeCirculationStats({ topBooks: [], byCategory: [], totals: { loansIssued: 0, loansReturned: 0, returnedLate: 0, distinctBorrowers: 0, finesRaised: 0, finesAmount: 0 } })),

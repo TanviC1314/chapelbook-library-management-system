@@ -55,3 +55,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-11-26 Checkmark flash on successful clipboard copy
 - [x] 2026-11-27 Unpaid-fines badge in the student nav
 - [x] 2026-11-28 Staff loans page with "Overdue only" chip
+- [x] 2026-11-29 CSV export button on the admin circulation report (downloads daily loans data)

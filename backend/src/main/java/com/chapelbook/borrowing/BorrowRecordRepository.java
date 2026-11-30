@@ -59,4 +59,13 @@ public interface BorrowRecordRepository extends JpaRepository<BorrowRecord, Long
     /** The title a loan belongs to, read without loading the loan (so the title can be locked first). */
     @Query("select l.copy.book.id from BorrowRecord l where l.id = :id")
     Optional<Long> findBookId(@Param("id") Long id);
+
+    /** Book ids ranked by borrow count since {@code from}, most borrowed first. */
+    @Query("""
+            select br.copy.book.id from BorrowRecord br
+            where br.borrowedAt >= :from
+            group by br.copy.book.id
+            order by count(br) desc, br.copy.book.id
+            """)
+    List<Long> findMostBorrowedBookIds(@Param("from") Instant from, Pageable pageable);
 }

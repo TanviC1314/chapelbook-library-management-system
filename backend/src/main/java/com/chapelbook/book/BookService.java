@@ -1,5 +1,6 @@
 package com.chapelbook.book;
 
+import com.chapelbook.borrowing.BorrowRecordRepository;
 import com.chapelbook.category.Category;
 import com.chapelbook.category.CategoryRepository;
 import com.chapelbook.common.BusinessRuleException;
@@ -7,10 +8,14 @@ import com.chapelbook.common.ConflictException;
 import com.chapelbook.common.PageResponse;
 import com.chapelbook.common.ResourceNotFoundException;
 import com.chapelbook.reservation.ReservationRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -22,18 +27,24 @@ import org.springframework.transaction.annotation.Transactional;
 public class BookService {
 
     static final int MAX_PAGE_SIZE = 100;
+    static final int MAX_POPULAR_LIMIT = 20;
+    static final int MAX_POPULAR_DAYS = 365;
 
     private final BookRepository books;
     private final BookCopyRepository copies;
     private final CategoryRepository categories;
     private final ReservationRepository reservations;
+    private final BorrowRecordRepository loans;
+    private final Clock clock;
 
     public BookService(BookRepository books, BookCopyRepository copies, CategoryRepository categories,
-            ReservationRepository reservations) {
+            ReservationRepository reservations, BorrowRecordRepository loans, Clock clock) {
         this.books = books;
         this.copies = copies;
         this.categories = categories;
         this.reservations = reservations;
+        this.loans = loans;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -84,6 +95,23 @@ public class BookService {
         apply(book, request, isbn);
         Book saved = books.saveAndFlush(book);
         return BookResponse.from(saved, availabilityFor(List.of(id)).getOrDefault(id, BookAvailability.NONE));
+    }
+
+    /** The most borrowed titles in the last {@code days} days, up to {@code limit} books, ranked by borrow count. */
+    @Transactional(readOnly = true)
+    public List<BookResponse> popular(int days, int limit) {
+        int safeDays = Math.max(1, Math.min(MAX_POPULAR_DAYS, days));
+        int safeLimit = Math.max(1, Math.min(MAX_POPULAR_LIMIT, limit));
+        Instant from = Instant.now(clock).minus(safeDays, ChronoUnit.DAYS);
+        List<Long> ids = loans.findMostBorrowedBookIds(from, PageRequest.of(0, safeLimit));
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, BookAvailability> availability = availabilityFor(ids);
+        return ids.stream()
+                .map(id -> books.findById(id).map(b -> BookResponse.from(b, availability.getOrDefault(id, BookAvailability.NONE))))
+                .flatMap(Optional::stream)
+                .toList();
     }
 
     @Transactional

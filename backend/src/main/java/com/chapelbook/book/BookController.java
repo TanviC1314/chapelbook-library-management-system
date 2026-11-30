@@ -3,6 +3,7 @@ package com.chapelbook.book;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.chapelbook.common.PageResponse;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -40,6 +41,14 @@ public class BookController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return books.search(q, categoryId, availableOnly, sort, page, size);
+    }
+
+    /** The most borrowed titles in the last {@code days} days (1–365, default 30), up to {@code limit} books (1–20, default 10). */
+    @GetMapping("/popular")
+    public List<BookResponse> popular(
+            @RequestParam(defaultValue = "30") int days,
+            @RequestParam(defaultValue = "10") int limit) {
+        return books.popular(days, limit);
     }
 
     @GetMapping("/{id}")

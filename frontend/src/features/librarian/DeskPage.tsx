@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { Spinner } from '../../components/ui/Spinner'
 import { formatDate, formatMoney } from '../../lib/format'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
+import { useFocusShortcut } from '../../lib/useFocusShortcut'
 
 /** The desk: lend a copy to a student, and take copies back. Built for a barcode scanner, which types a barcode and presses Enter. */
 export default function DeskPage() {
@@ -167,6 +168,7 @@ function IssueCard() {
 function ReturnCard() {
   const refresh = useRefreshAfterDeskAction()
   const barcodeRef = useRef<HTMLInputElement>(null)
+  useFocusShortcut(barcodeRef, '/')
   const [barcode, setBarcode] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [done, setDone] = useState<Loan | null>(null)
@@ -202,6 +204,7 @@ function ReturnCard() {
           ref={barcodeRef}
           id="return-barcode"
           label="Barcode of the book being returned"
+          hint="Press / to focus"
           autoComplete="off"
           value={barcode}
           onChange={(e) => setBarcode(e.target.value)}

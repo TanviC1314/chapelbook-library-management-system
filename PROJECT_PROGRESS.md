@@ -57,3 +57,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-11-28 Staff loans page with "Overdue only" chip
 - [x] 2026-11-29 CSV export button on the admin circulation report (downloads daily loans data)
 - [x] 2026-11-30 Backend GET /api/v1/books/popular endpoint (top N titles by borrow count, configurable window, with 5 integration tests)
+- [x] 2026-12-01 Keyboard shortcut: press / to focus the return barcode field on the desk page (useFocusShortcut hook, 5 unit tests)

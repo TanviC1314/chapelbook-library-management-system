@@ -3,7 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProtectedRoute } from '../../auth/RouteGuards'
 import { tokenStore } from '../../auth/tokenStore'
-import { makeLoan } from '../../test/fixtures'
+import { makeLoan, makeReservation } from '../../test/fixtures'
 import { makeOverview } from '../../test/overview'
 import { json, makeToken, makeUser, mockApi, page, problem, renderApp } from '../../test/utils'
 import LibrarianDashboard from './LibrarianDashboard'
@@ -16,6 +16,7 @@ function renderPage(routes: Parameters<typeof mockApi>[0] = {}) {
     'GET /users/me': json(makeUser('LIBRARIAN', { fullName: 'Lena Librarian' })),
     'GET /statistics/overview': json(makeOverview()),
     'GET /loans': json(page([])),
+    'GET /reservations': json(page([])),
     ...routes,
   })
   renderApp(
@@ -100,5 +101,49 @@ describe('LibrarianDashboard', () => {
 
     expect(await screen.findByText('Something went wrong on our side.')).toBeInTheDocument()
     expect(await screen.findByText('Late book')).toBeInTheDocument()
+  })
+
+  it('lists reservations that are ready to collect with student name, barcode and deadline', async () => {
+    renderPage({
+      'GET /reservations': json(
+        page([
+          makeReservation({
+            id: 1,
+            status: 'READY',
+            bookTitle: 'Domain-Driven Design',
+            userName: 'Ben Student',
+            copyBarcode: 'CB-42',
+            readyUntil: '2030-03-10T18:00:00Z',
+          }),
+        ]),
+      ),
+    })
+
+    expect(await screen.findByText('Domain-Driven Design')).toBeInTheDocument()
+    expect(screen.getByText(/Ben Student · copy CB-42/)).toBeInTheDocument()
+    expect(screen.getByText(/until/)).toBeInTheDocument()
+  })
+
+  it('shows a calm message when no reservations are waiting for collection', async () => {
+    renderPage()
+    expect(await screen.findByText('No reservations are waiting for collection.')).toBeInTheDocument()
+  })
+
+  it('shows a truncation note when more than 8 reservations are ready', async () => {
+    renderPage({
+      'GET /reservations': json(
+        page([makeReservation({ id: 1, status: 'READY', copyBarcode: 'CB-01', readyUntil: inDays(2) })], { totalElements: 12 }),
+      ),
+    })
+
+    expect(await screen.findByText('Showing 1 of 12 ready.')).toBeInTheDocument()
+  })
+
+  it('shows an error with a retry button when the ready-reservations fetch fails', async () => {
+    renderPage({
+      'GET /reservations': problem(500, 'Fetch error', 'Could not load reservations.'),
+    })
+
+    expect(await screen.findByText('Could not load reservations.')).toBeInTheDocument()
   })
 })

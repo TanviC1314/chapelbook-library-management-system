@@ -59,3 +59,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-11-30 Backend GET /api/v1/books/popular endpoint (top N titles by borrow count, configurable window, with 5 integration tests)
 - [x] 2026-12-01 Keyboard shortcut: press / to focus the return barcode field on the desk page (useFocusShortcut hook, 5 unit tests)
 - [x] 2026-12-02 "Ready to collect" card on the librarian dashboard listing reservations waiting for collection (student, barcode, deadline, inline retry, 4 new tests)
+- [x] 2026-12-03 "Popular this month" card on the student dashboard (top 5 books from real API, availability pill, links to detail pages, 4 new tests)

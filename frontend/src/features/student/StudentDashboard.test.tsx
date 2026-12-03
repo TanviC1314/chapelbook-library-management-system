@@ -3,7 +3,7 @@ import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProtectedRoute } from '../../auth/RouteGuards'
 import { tokenStore } from '../../auth/tokenStore'
-import { makeLoan, makeReservation, makeSeatBooking } from '../../test/fixtures'
+import { makeBook, makeLoan, makeReservation, makeSeatBooking } from '../../test/fixtures'
 import { json, makeToken, makeUser, mockApi, page, problem, renderApp } from '../../test/utils'
 import StudentDashboard from './StudentDashboard'
 
@@ -18,6 +18,7 @@ function renderPage(routes: Parameters<typeof mockApi>[0] = {}) {
     'GET /reservations/mine': json(page([])),
     'GET /fines/mine/balance': json(ok),
     'GET /seat-bookings/mine': json(page([])),
+    'GET /books/popular': json([]),
     ...routes,
   })
   renderApp(
@@ -122,5 +123,39 @@ describe('StudentDashboard', () => {
     expect(screen.getByRole('link', { name: 'See my reservations' })).toHaveAttribute('href', '/student/reservations')
     expect(screen.getByRole('link', { name: 'See my fines' })).toHaveAttribute('href', '/student/fines')
     expect(screen.getByRole('link', { name: 'Book or manage seats' })).toHaveAttribute('href', '/student/seats')
+  })
+
+  it('shows popular books with title, author and availability', async () => {
+    renderPage({
+      'GET /books/popular': json([
+        makeBook({ id: 1, title: 'Refactoring', author: 'Martin Fowler', availableCopies: 2, totalCopies: 3 }),
+        makeBook({ id: 2, title: 'The Pragmatic Programmer', author: 'Hunt & Thomas', availableCopies: 0, totalCopies: 2, pendingReservations: 1 }),
+      ]),
+    })
+
+    // Wait for the books to load (card title appears immediately; book links appear once the query resolves)
+    expect(await screen.findByRole('link', { name: 'Refactoring' })).toHaveAttribute('href', '/catalogue/1')
+    expect(screen.getByText('Martin Fowler')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'The Pragmatic Programmer' })).toHaveAttribute('href', '/catalogue/2')
+    expect(screen.getByText('2 of 3 available')).toBeInTheDocument()
+    expect(screen.getByText(/All copies out/)).toBeInTheDocument()
+  })
+
+  it('shows an empty message when no borrowing data exists yet', async () => {
+    renderPage({ 'GET /books/popular': json([]) })
+
+    expect(await screen.findByText('No borrowing data yet this month.')).toBeInTheDocument()
+  })
+
+  it('shows an error state when popular books fail and allows retry', async () => {
+    renderPage({ 'GET /books/popular': problem(500, 'Server error', 'Could not load popular books.') })
+
+    expect(await screen.findByText('Could not load popular books.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument()
+  })
+
+  it('links to browse all books', async () => {
+    renderPage()
+    expect(await screen.findByRole('link', { name: 'Browse all books' })).toHaveAttribute('href', '/catalogue')
   })
 })

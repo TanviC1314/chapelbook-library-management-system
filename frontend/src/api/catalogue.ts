@@ -30,6 +30,7 @@ export interface CategoryInput {
 export const catalogueApi = {
   searchBooks: (search: BookSearch) => request<PageResponse<Book>>('/books', { query: { ...search } }),
   getBook: (id: number) => request<Book>(`/books/${id}`),
+  popularBooks: (limit = 5) => request<Book[]>('/books/popular', { query: { limit } }),
   createBook: (input: BookInput) => request<Book>('/books', { method: 'POST', body: input }),
   updateBook: (id: number, input: BookInput) => request<Book>(`/books/${id}`, { method: 'PUT', body: input }),
   deleteBook: (id: number) => request<void>(`/books/${id}`, { method: 'DELETE' }),

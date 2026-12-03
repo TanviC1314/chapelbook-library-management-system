@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { catalogueApi } from '../../api/catalogue'
 import { finesApi, loansApi, reservationsApi } from '../../api/circulation'
 import { seatsApi } from '../../api/seats'
 import { useCurrentUser } from '../../auth/AuthContext'
 import { Alert } from '../../components/ui/Alert'
+import { AvailabilityPill } from '../../components/ui/AvailabilityPill'
 import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ErrorState, Skeleton } from '../../components/ui/States'
@@ -26,6 +28,7 @@ export default function StudentDashboard() {
   const reservations = useQuery({ queryKey: ['dashboard', 'reservations'], queryFn: () => reservationsApi.mine({ size: 50 }), ...fresh })
   const balance = useQuery({ queryKey: ['dashboard', 'balance'], queryFn: finesApi.balance, ...fresh })
   const bookings = useQuery({ queryKey: ['dashboard', 'seats'], queryFn: () => seatsApi.mine({ upcomingOnly: true, size: 3 }), ...fresh })
+  const popular = useQuery({ queryKey: ['dashboard', 'popular'], queryFn: () => catalogueApi.popularBooks(5), staleTime: 10 * 60_000 })
 
   const active = loans.data?.content ?? []
   const overdue = active.filter((l) => l.status === 'OVERDUE')
@@ -143,6 +146,31 @@ export default function StudentDashboard() {
           <More to="/student/seats">Book or manage seats</More>
         </Card>
       </div>
+
+      <Card title="Popular this month" className="mt-6">
+        {popular.isPending ? (
+          <Skeleton className="h-24" />
+        ) : popular.isError ? (
+          <ErrorState error={popular.error} onRetry={() => popular.refetch()} />
+        ) : popular.data.length === 0 ? (
+          <p className="text-sm text-slate-500">No borrowing data yet this month.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {popular.data.map((book) => (
+              <li key={book.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <Link to={`/catalogue/${book.id}`} className="font-medium text-slate-900 hover:text-brand-700 hover:underline">
+                    {book.title}
+                  </Link>
+                  <p className="text-sm text-slate-500">{book.author}</p>
+                </div>
+                <AvailabilityPill book={book} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <More to="/catalogue">Browse all books</More>
+      </Card>
     </>
   )
 }

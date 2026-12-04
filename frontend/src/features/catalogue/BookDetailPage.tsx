@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { catalogueApi } from '../../api/catalogue'
-import { reservationsApi } from '../../api/circulation'
+import { loansApi, reservationsApi } from '../../api/circulation'
 import { describeError } from '../../api/client'
 import type { Reservation } from '../../api/types'
 import { useCurrentUser } from '../../auth/AuthContext'
@@ -33,6 +33,14 @@ export default function BookDetailPage() {
   const existing: Reservation | undefined = mine.data?.content.find(
     (r) => r.bookId === bookId && (r.status === 'PENDING' || r.status === 'READY'),
   )
+
+  // Does this student already have a copy on loan?
+  const myLoans = useQuery({
+    queryKey: ['my-loans', 'active'],
+    queryFn: () => loansApi.mine({ activeOnly: true, size: 100 }),
+    enabled: isStudent,
+  })
+  const hasOnLoan: boolean = !!myLoans.data?.content.some((l) => l.bookId === bookId)
 
   const reserve = useMutation({
     mutationFn: () => reservationsApi.reserve(bookId),
@@ -97,6 +105,13 @@ export default function BookDetailPage() {
               ) : existing?.status === 'PENDING' ? (
                 <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
                   You are number {existing.queuePosition} in the queue.
+                </p>
+              ) : hasOnLoan ? (
+                <p role="status" className="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-800">
+                  You already have a copy on loan.{' '}
+                  <Link to="/student/borrowings" className="font-medium underline">
+                    View my borrowings
+                  </Link>
                 </p>
               ) : b.totalCopies === 0 ? (
                 <p className="text-sm text-slate-500">There are no copies to reserve yet.</p>

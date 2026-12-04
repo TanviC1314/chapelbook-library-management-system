@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '../../api/types'
 import { ProtectedRoute } from '../../auth/RouteGuards'
 import { tokenStore } from '../../auth/tokenStore'
-import { makeBook, makeReservation } from '../../test/fixtures'
+import { makeBook, makeLoan, makeReservation } from '../../test/fixtures'
 import { json, makeToken, makeUser, mockApi, page, problem, renderApp } from '../../test/utils'
 import BookDetailPage from './BookDetailPage'
 
@@ -17,6 +17,7 @@ function renderDetail(role: Role, routes: Parameters<typeof mockApi>[0]) {
       <Route element={<ProtectedRoute />}>
         <Route path="/catalogue/:id" element={<BookDetailPage />} />
         <Route path="/student/reservations" element={<p>reservations page</p>} />
+        <Route path="/student/borrowings" element={<p>borrowings page</p>} />
       </Route>
     </Routes>,
     { route: '/catalogue/10' },
@@ -35,6 +36,7 @@ describe('BookDetailPage', () => {
     renderDetail('STUDENT', {
       'GET /books/10': json(makeBook({ pendingReservations: 2 })),
       'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
     })
 
     expect(await screen.findByRole('heading', { name: 'Clean Code' })).toBeInTheDocument()
@@ -48,6 +50,7 @@ describe('BookDetailPage', () => {
     const api = renderDetail('STUDENT', {
       'GET /books/10': json(makeBook()),
       'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
       'POST /reservations': json(makeReservation({ status: 'READY', readyUntil: '2030-03-04T09:00:00Z', copyBarcode: 'CB-0001', queuePosition: null }), 201),
     })
 
@@ -61,6 +64,7 @@ describe('BookDetailPage', () => {
     renderDetail('STUDENT', {
       'GET /books/10': json(makeBook({ availableCopies: 0, pendingReservations: 1 })),
       'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
       'POST /reservations': json(makeReservation({ queuePosition: 2 }), 201),
     })
 
@@ -73,6 +77,7 @@ describe('BookDetailPage', () => {
     renderDetail('STUDENT', {
       'GET /books/10': json(makeBook()),
       'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
       'POST /reservations': problem(422, 'Rule violated', 'You already have this book on loan.'),
     })
 
@@ -85,6 +90,7 @@ describe('BookDetailPage', () => {
     renderDetail('STUDENT', {
       'GET /books/10': json(makeBook({ availableCopies: 0 })),
       'GET /reservations/mine': json(page([makeReservation({ queuePosition: 3 })])),
+      'GET /loans/mine': json(page([])),
     })
 
     expect(await screen.findByText('You are number 3 in the queue.')).toBeInTheDocument()
@@ -96,6 +102,7 @@ describe('BookDetailPage', () => {
     renderDetail('STUDENT', {
       'GET /books/10': json(makeBook()),
       'GET /reservations/mine': json(page([makeReservation({ status: 'READY', readyUntil: '2030-03-04T09:00:00Z', copyBarcode: 'CB-0001' })])),
+      'GET /loans/mine': json(page([])),
     })
 
     expect(await screen.findByText(/Your copy is ready to collect from the desk until/)).toBeInTheDocument()
@@ -105,6 +112,7 @@ describe('BookDetailPage', () => {
     renderDetail('STUDENT', {
       'GET /books/10': json(makeBook()),
       'GET /reservations/mine': json(page([makeReservation({ status: 'CANCELLED' }), makeReservation({ id: 51, bookId: 99 })])),
+      'GET /loans/mine': json(page([])),
     })
 
     expect(await screen.findByRole('button', { name: 'Reserve a copy' })).toBeInTheDocument()
@@ -114,6 +122,7 @@ describe('BookDetailPage', () => {
     renderDetail('STUDENT', {
       'GET /books/10': json(makeBook({ totalCopies: 0, availableCopies: 0 })),
       'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
     })
 
     expect(await screen.findByText('There are no copies to reserve yet.')).toBeInTheDocument()
@@ -128,10 +137,34 @@ describe('BookDetailPage', () => {
     expect(api.callsTo('GET', '/reservations/mine')).toHaveLength(0)
   })
 
+  it('shows an on-loan notice and hides the reserve button when the student already has a copy', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook()),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([makeLoan({ bookId: 10, status: 'ACTIVE' })])),
+    })
+
+    expect(await screen.findByText('You already have a copy on loan.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View my borrowings' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Reserve|Join/ })).not.toBeInTheDocument()
+  })
+
+  it('ignores loans for other books when deciding whether to show the on-loan notice', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook()),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([makeLoan({ bookId: 99, status: 'ACTIVE' })])),
+    })
+
+    expect(await screen.findByRole('button', { name: 'Reserve a copy' })).toBeInTheDocument()
+    expect(screen.queryByText('You already have a copy on loan.')).not.toBeInTheDocument()
+  })
+
   it('shows a clear error when the book does not exist', async () => {
     renderDetail('STUDENT', {
       'GET /books/10': problem(404, 'Not found', 'Book not found.'),
       'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
     })
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Book not found.'))

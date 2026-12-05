@@ -61,3 +61,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-02 "Ready to collect" card on the librarian dashboard listing reservations waiting for collection (student, barcode, deadline, inline retry, 4 new tests)
 - [x] 2026-12-03 "Popular this month" card on the student dashboard (top 5 books from real API, availability pill, links to detail pages, 4 new tests)
 - [x] 2026-12-04 On-loan notice on book detail page: replace the reserve button with a notice and a link to My borrowings when the student already has a copy on loan (2 new tests)
+- [x] 2026-12-05 "More in this category" card on the book detail page: up to 4 other titles with availability and a "See all" link to the filtered catalogue (real API, 4 new tests)

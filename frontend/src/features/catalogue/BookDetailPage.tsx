@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { formatDate } from '../../lib/format'
+import { RelatedBooks } from './RelatedBooks'
 
 export default function BookDetailPage() {
   const { id } = useParams()
@@ -129,6 +130,8 @@ export default function BookDetailPage() {
           )}
         </Card>
       </div>
+
+      <RelatedBooks book={b} />
     </>
   )
 }

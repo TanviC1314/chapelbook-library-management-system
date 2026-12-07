@@ -63,3 +63,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-04 On-loan notice on book detail page: replace the reserve button with a notice and a link to My borrowings when the student already has a copy on loan (2 new tests)
 - [x] 2026-12-05 "More in this category" card on the book detail page: up to 4 other titles with availability and a "See all" link to the filtered catalogue (real API, 4 new tests)
 - [x] 2026-12-06 Page name in the browser tab title ("My fines · ChapelBook") via usePageTitle in PageHeader, 2 new tests
+- [x] 2026-12-07 "Free seats only" and "With a power socket" filters on the study seats page (2 new tests)

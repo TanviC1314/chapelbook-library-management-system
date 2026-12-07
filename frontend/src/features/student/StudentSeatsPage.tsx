@@ -27,6 +27,8 @@ export default function StudentSeatsPage() {
   const [start, setStart] = useState(initial.start)
   const [end, setEnd] = useState(initial.end)
   const [zone, setZone] = useState('')
+  const [freeOnly, setFreeOnly] = useState(false)
+  const [powerOnly, setPowerOnly] = useState(false)
   const [toCancel, setToCancel] = useState<SeatBooking | null>(null)
 
   const check = checkSeatWindow(start, end)
@@ -44,7 +46,9 @@ export default function StudentSeatsPage() {
   })
 
   const zones = useMemo(() => [...new Set((seats.data ?? []).map((s) => s.zone))].sort(), [seats.data])
-  const visible = (seats.data ?? []).filter((s) => !zone || s.zone === zone)
+  const visible = (seats.data ?? []).filter(
+    (s) => (!zone || s.zone === zone) && (!freeOnly || s.available) && (!powerOnly || s.hasPower),
+  )
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['seats'] })
@@ -97,6 +101,24 @@ export default function StudentSeatsPage() {
                 ))}
               </SelectField>
             </div>
+            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+              {(
+                [
+                  ['Free seats only', freeOnly, setFreeOnly],
+                  ['With a power socket', powerOnly, setPowerOnly],
+                ] as const
+              ).map(([label, checked, set]) => (
+                <label key={label} className="flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => set(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-600"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
             <p className="mt-3 text-xs text-slate-500">
               Bookings last {MIN_MINUTES} minutes to {MAX_HOURS} hours and can be made up to {MAX_DAYS_AHEAD} days ahead.
             </p>
@@ -118,7 +140,16 @@ export default function StudentSeatsPage() {
             </Card>
           ) : visible.length === 0 ? (
             <Card>
-              <EmptyState title="No seats to show" message={zone ? 'There are no seats in this zone.' : 'There are no study seats yet.'} />
+              <EmptyState
+                title="No seats to show"
+                message={
+                  freeOnly || powerOnly
+                    ? 'No seat matches these filters. Untick one, or try another time or zone.'
+                    : zone
+                      ? 'There are no seats in this zone.'
+                      : 'There are no study seats yet.'
+                }
+              />
             </Card>
           ) : (
             <ul className="grid gap-4 sm:grid-cols-2">

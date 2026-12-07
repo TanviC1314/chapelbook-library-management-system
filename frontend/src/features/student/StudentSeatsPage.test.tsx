@@ -123,6 +123,29 @@ describe('StudentSeatsPage', () => {
     expect(screen.queryByText('Seat Q-01')).not.toBeInTheDocument()
   })
 
+  it('can show only free seats, and only seats with a power socket', async () => {
+    renderPage()
+    await screen.findByText('Seat Q-01')
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Free seats only' }))
+    expect(screen.queryByText('Seat Q-02')).not.toBeInTheDocument()
+    expect(screen.getByText('Seat G-01')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('checkbox', { name: 'With a power socket' }))
+    expect(screen.getByText('Seat Q-01')).toBeInTheDocument()
+    expect(screen.queryByText('Seat G-01')).not.toBeInTheDocument()
+  })
+
+  it('says so when no seat matches the filters', async () => {
+    renderPage()
+    await screen.findByText('Seat Q-01')
+
+    await userEvent.selectOptions(screen.getByLabelText('Zone'), 'Group')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'With a power socket' }))
+
+    expect(screen.getByText(/No seat matches these filters/)).toBeInTheDocument()
+  })
+
   it('lists upcoming bookings and cancels one after confirmation', async () => {
     let cancelled = false
     const api = renderPage({

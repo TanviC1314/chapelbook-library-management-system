@@ -64,3 +64,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-05 "More in this category" card on the book detail page: up to 4 other titles with availability and a "See all" link to the filtered catalogue (real API, 4 new tests)
 - [x] 2026-12-06 Page name in the browser tab title ("My fines · ChapelBook") via usePageTitle in PageHeader, 2 new tests
 - [x] 2026-12-07 "Free seats only" and "With a power socket" filters on the study seats page (2 new tests)
+- [x] 2026-12-08 "Add to calendar" on My borrowings: download a loan's due date as an .ics file with a day-before reminder (4 new tests)

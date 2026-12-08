@@ -14,7 +14,7 @@ control, business logic with real concurrency concerns, and a React frontend. Bu
 
 **Students** register, search the catalogue by title, author or category, see live availability, reserve a title (a
 free copy is held for three days, otherwise they join a first-come first-served queue), watch loans, due dates and
-fines, renew loans, and book and cancel study seats.
+fines, renew loans, save a due date to their own calendar, and book and cancel study seats.
 
 **Librarians** manage titles, categories and individual copies (by barcode), issue and return books at a desk screen
 that works with a barcode scanner, and handle reservations, overdue loans, fines and seats.

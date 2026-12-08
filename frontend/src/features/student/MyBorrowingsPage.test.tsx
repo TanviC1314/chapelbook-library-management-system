@@ -117,4 +117,24 @@ describe('MyBorrowingsPage', () => {
 
     await waitFor(() => expect(screen.getByText('Clean Code')).toBeInTheDocument())
   })
+
+  it('downloads the due date of an active loan as a calendar file', async () => {
+    const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:due')
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL: vi.fn() }))
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    renderPage({ 'GET /loans/mine': json(page([makeLoan({ dueAt: inDays(5) })])) })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add due date of Clean Code to calendar' }))
+
+    expect(createObjectURL.mock.calls[0][0].type).toBe('text/calendar;charset=utf-8')
+    expect(click).toHaveBeenCalledOnce()
+    click.mockRestore()
+  })
+
+  it('offers no calendar file for an overdue loan', async () => {
+    renderPage({ 'GET /loans/mine': json(page([makeLoan({ status: 'OVERDUE', dueAt: inDays(-3) })])) })
+
+    expect(await screen.findByText('Clean Code')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /to calendar/ })).not.toBeInTheDocument()
+  })
 })

@@ -10,6 +10,7 @@ import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useToast } from '../../components/ui/Toast'
+import { downloadDueDate } from '../../lib/calendar'
 import { describeDue, formatDate, formatMoney, isDueSoon } from '../../lib/format'
 
 const PAGE_SIZE = 10
@@ -115,6 +116,15 @@ export default function MyBorrowingsPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <StatusBadge status={loan.status} />
+                    {loan.status === 'ACTIVE' && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => downloadDueDate({ ...loan, loanId: loan.id })}
+                        aria-label={`Add due date of ${loan.bookTitle} to calendar`}
+                      >
+                        Add to calendar
+                      </Button>
+                    )}
                     {loan.status === 'ACTIVE' && (
                       <Button
                         variant="secondary"

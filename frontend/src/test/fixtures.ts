@@ -54,6 +54,7 @@ export function makeLoan(overrides: Partial<Loan> = {}): Loan {
     dueAt: '2030-03-15T09:00:00Z',
     returnedAt: null,
     renewalCount: 0,
+    renewalsLeft: 2,
     status: 'ACTIVE',
     fineAmount: null,
     ...overrides,

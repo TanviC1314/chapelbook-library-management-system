@@ -95,7 +95,7 @@ public class BorrowingService {
                 new BorrowRecord(copy, student, issuer, fulfilled, now, now.plus(policy.loanDays(), ChronoUnit.DAYS)));
         // A different copy the student was holding may have gone back on the shelf; offer it to the next in line.
         reservationService.serveQueue(bookId);
-        return LoanResponse.from(loan, now, null);
+        return LoanResponse.from(loan, now, null, policy.maxRenewals());
     }
 
     /**
@@ -124,7 +124,7 @@ public class BorrowingService {
             fines.saveAndFlush(new Fine(loan, loan.getUser(), amount));
         }
         reservationService.serveQueue(bookId);
-        return LoanResponse.from(loan, now, amount.signum() > 0 ? amount : null);
+        return LoanResponse.from(loan, now, amount.signum() > 0 ? amount : null, policy.maxRenewals());
     }
 
     /**
@@ -151,14 +151,14 @@ public class BorrowingService {
             throw new BusinessRuleException("Another student is waiting for this book, so it cannot be renewed.");
         }
         loan.renew(loan.getDueAt().plus(policy.renewalDays(), ChronoUnit.DAYS));
-        return LoanResponse.from(loans.saveAndFlush(loan), now, null);
+        return LoanResponse.from(loans.saveAndFlush(loan), now, null, policy.maxRenewals());
     }
 
     @Transactional(readOnly = true)
     public LoanResponse get(AuthenticatedUser caller, long loanId) {
         BorrowRecord loan = visibleTo(caller, loanId);
         BigDecimal fine = fines.findByBorrowRecordId(loanId).map(Fine::getAmount).orElse(null);
-        return LoanResponse.from(loan, clock.instant(), fine);
+        return LoanResponse.from(loan, clock.instant(), fine, policy.maxRenewals());
     }
 
     @Transactional(readOnly = true)
@@ -166,7 +166,7 @@ public class BorrowingService {
         Instant now = clock.instant();
         var page = activeOnly ? loans.findByUserIdAndReturnedAtIsNull(userId, pageable)
                 : loans.findByUserId(userId, pageable);
-        return PageResponse.of(page, loan -> LoanResponse.from(loan, now, null));
+        return PageResponse.of(page, loan -> LoanResponse.from(loan, now, null, policy.maxRenewals()));
     }
 
     @Transactional(readOnly = true)
@@ -179,7 +179,7 @@ public class BorrowingService {
                     case ACTIVE -> loans.findByReturnedAtIsNull(pageable);
                     case OVERDUE -> loans.findOverdue(now, pageable);
                 };
-        return PageResponse.of(page, loan -> LoanResponse.from(loan, now, null));
+        return PageResponse.of(page, loan -> LoanResponse.from(loan, now, null, policy.maxRenewals()));
     }
 
     /** Students only ever see their own loans; someone else's looks like it does not exist. */

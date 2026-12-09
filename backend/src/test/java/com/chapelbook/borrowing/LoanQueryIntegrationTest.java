@@ -101,6 +101,26 @@ class LoanQueryIntegrationTest {
     // ------------------------------------------------------------ renewals
 
     @Test
+    void activeLoanCarriesRenewalsLeftAndReturnedLoanDoesNot() throws Exception {
+        BorrowRecord loan = loan(book(), student, 48);
+
+        mvc.perform(get("/api/v1/loans/mine").param("activeOnly", "true").header("Authorization", studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].renewalsLeft").value(2));
+
+        // after one renewal, renewalsLeft decrements
+        renew(studentToken, loan.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.renewalsLeft").value(1));
+
+        // after the loan is returned, renewalsLeft is absent (null)
+        loan.markReturned(Instant.now());
+        loans.saveAndFlush(loan);
+        mvc.perform(get("/api/v1/loans/mine").header("Authorization", studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].renewalsLeft").doesNotExist());
+    }
+
+    @Test
     void aStudentRenewsTheirOwnLoanAndTheDueDateMovesOutByTheRenewalPeriod() throws Exception {
         BorrowRecord loan = loan(book(), student, 48);
         Instant originalDue = loan.getDueAt();

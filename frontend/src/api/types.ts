@@ -85,6 +85,7 @@ export interface Loan {
   dueAt: string
   returnedAt: string | null
   renewalCount: number
+  renewalsLeft: number | null
   status: LoanStatus
   fineAmount: number | null
 }

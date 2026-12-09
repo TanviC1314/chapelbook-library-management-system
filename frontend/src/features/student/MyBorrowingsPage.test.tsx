@@ -137,4 +137,20 @@ describe('MyBorrowingsPage', () => {
     expect(await screen.findByText('Clean Code')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /to calendar/ })).not.toBeInTheDocument()
   })
+
+  it('shows renewals left in the Renew button when renewals remain', async () => {
+    renderPage({ 'GET /loans/mine': json(page([makeLoan({ renewalsLeft: 2, dueAt: inDays(5) })])) })
+
+    const btn = await screen.findByRole('button', { name: 'Renew Clean Code' })
+    expect(btn).toHaveTextContent('Renew (2 left)')
+    expect(btn).not.toBeDisabled()
+  })
+
+  it('disables the Renew button when no renewals remain', async () => {
+    renderPage({ 'GET /loans/mine': json(page([makeLoan({ renewalsLeft: 0, dueAt: inDays(5) })])) })
+
+    const btn = await screen.findByRole('button', { name: 'Renew Clean Code' })
+    expect(btn).toBeDisabled()
+    expect(btn).toHaveTextContent('Renew')
+  })
 })

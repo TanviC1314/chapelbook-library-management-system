@@ -129,10 +129,12 @@ export default function MyBorrowingsPage() {
                       <Button
                         variant="secondary"
                         loading={renew.isPending && renew.variables === loan.id}
+                        disabled={loan.renewalsLeft === 0}
+                        title={loan.renewalsLeft === 0 ? 'No renewals remaining' : undefined}
                         onClick={() => renew.mutate(loan.id)}
                         aria-label={`Renew ${loan.bookTitle}`}
                       >
-                        Renew
+                        Renew{loan.renewalsLeft != null && loan.renewalsLeft > 0 ? ` (${loan.renewalsLeft} left)` : ''}
                       </Button>
                     )}
                     {loan.fineAmount != null && <span className="text-sm text-slate-600">Fine {formatMoney(loan.fineAmount)}</span>}

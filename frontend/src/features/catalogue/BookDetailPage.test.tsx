@@ -160,6 +160,24 @@ describe('BookDetailPage', () => {
     expect(screen.queryByText('You already have a copy on loan.')).not.toBeInTheDocument()
   })
 
+  it('links the author name to the catalogue search for that author', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook()),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    const authorLink = await screen.findByRole('link', { name: 'Robert C. Martin' })
+    expect(authorLink).toHaveAttribute('href', '/catalogue?q=Robert%20C.%20Martin')
+  })
+
+  it('shows the author link for non-student roles too', async () => {
+    renderDetail('LIBRARIAN', { 'GET /books/10': json(makeBook()) })
+
+    const authorLink = await screen.findByRole('link', { name: 'Robert C. Martin' })
+    expect(authorLink).toHaveAttribute('href', '/catalogue?q=Robert%20C.%20Martin')
+  })
+
   it('shows a clear error when the book does not exist', async () => {
     renderDetail('STUDENT', {
       'GET /books/10': problem(404, 'Not found', 'Book not found.'),

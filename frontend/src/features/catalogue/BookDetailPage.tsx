@@ -76,7 +76,14 @@ export default function BookDetailPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Back to the catalogue
       </Link>
-      <PageHeader title={b.title} subtitle={b.author} />
+      <PageHeader
+        title={b.title}
+        subtitle={
+          <Link to={`/catalogue?q=${encodeURIComponent(b.author)}`} className="text-brand-700 hover:underline">
+            {b.author}
+          </Link>
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card title="About this book" className="lg:col-span-2">

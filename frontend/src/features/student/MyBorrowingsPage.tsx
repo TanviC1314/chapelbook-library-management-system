@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { loansApi } from '../../api/circulation'
 import { describeError } from '../../api/client'
@@ -11,7 +12,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useToast } from '../../components/ui/Toast'
 import { downloadDueDate } from '../../lib/calendar'
-import { describeDue, formatDate, formatMoney, isDueSoon } from '../../lib/format'
+import { count, describeDue, formatDate, formatMoney, isDueSoon } from '../../lib/format'
 
 const PAGE_SIZE = 10
 
@@ -34,6 +35,7 @@ export default function MyBorrowingsPage() {
   const page = Math.max(Number(params.get('page') ?? 0) || 0, 0)
   const toast = useToast()
   const queryClient = useQueryClient()
+  const [renewingAll, setRenewingAll] = useState(false)
 
   const loans = useQuery({
     queryKey: ['my-loans', { view, page }],
@@ -50,6 +52,31 @@ export default function MyBorrowingsPage() {
     onError: (error) => toast.error(describeError(error)),
   })
 
+  const eligibleForRenewal = (loans.data?.content ?? []).filter(
+    (l) => l.status === 'ACTIVE' && (l.renewalsLeft == null || l.renewalsLeft > 0),
+  )
+
+  async function renewAll() {
+    if (renewingAll) return
+    setRenewingAll(true)
+    try {
+      const results = await Promise.allSettled(eligibleForRenewal.map((l) => loansApi.renew(l.id)))
+      const succeeded = results.filter((r) => r.status === 'fulfilled').length
+      const failed = results.filter((r) => r.status === 'rejected').length
+      if (failed === 0) {
+        toast.success(`Renewed ${count(succeeded, 'book')}.`)
+      } else if (succeeded > 0) {
+        toast.error(`${succeeded} renewed, ${failed} could not be renewed.`)
+      } else {
+        toast.error('No books could be renewed.')
+      }
+      void queryClient.invalidateQueries({ queryKey: ['my-loans'] })
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    } finally {
+      setRenewingAll(false)
+    }
+  }
+
   function show(next: 'active' | 'all') {
     setParams(next === 'active' ? {} : { view: next }, { replace: true })
   }
@@ -58,24 +85,31 @@ export default function MyBorrowingsPage() {
     <>
       <PageHeader title="My borrowings" subtitle="Books you have out, and everything you have borrowed before." />
 
-      <div role="tablist" aria-label="Which borrowings to show" className="mb-4 inline-flex rounded-lg bg-slate-200 p-1 text-sm">
-        {(
-          [
-            ['active', 'On loan now'],
-            ['all', 'All borrowings'],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={view === value}
-            onClick={() => show(value)}
-            className={`rounded-md px-3 py-1.5 font-medium transition ${view === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Which borrowings to show" className="inline-flex rounded-lg bg-slate-200 p-1 text-sm">
+          {(
+            [
+              ['active', 'On loan now'],
+              ['all', 'All borrowings'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={view === value}
+              onClick={() => show(value)}
+              className={`rounded-md px-3 py-1.5 font-medium transition ${view === value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {view === 'active' && eligibleForRenewal.length >= 2 && (
+          <Button variant="secondary" loading={renewingAll} onClick={() => { void renewAll() }}>
+            Renew all eligible
+          </Button>
+        )}
       </div>
 
       <Card className="p-0 [&>div]:p-0">

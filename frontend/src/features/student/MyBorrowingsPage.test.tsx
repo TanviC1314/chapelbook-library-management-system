@@ -131,6 +131,72 @@ describe('MyBorrowingsPage', () => {
     click.mockRestore()
   })
 
+  it('shows "Renew all eligible" when two or more active loans can be renewed', async () => {
+    renderPage({
+      'GET /loans/mine': json(
+        page([
+          makeLoan({ id: 70, bookTitle: 'Clean Code', renewalsLeft: 2, dueAt: inDays(5) }),
+          makeLoan({ id: 71, bookTitle: 'Pragmatic Programmer', renewalsLeft: 1, dueAt: inDays(3) }),
+        ]),
+      ),
+    })
+
+    expect(await screen.findByRole('button', { name: 'Renew all eligible' })).toBeInTheDocument()
+  })
+
+  it('renews all eligible loans with one click and shows a summary toast', async () => {
+    let renewed70 = false
+    let renewed71 = false
+    renderPage({
+      'GET /loans/mine': json(
+        page([
+          makeLoan({ id: 70, bookTitle: 'Clean Code', renewalsLeft: 2, dueAt: inDays(5) }),
+          makeLoan({ id: 71, bookTitle: 'Pragmatic Programmer', renewalsLeft: 1, dueAt: inDays(3) }),
+        ]),
+      ),
+      'POST /loans/70/renew': () => {
+        renewed70 = true
+        return json(makeLoan({ id: 70, dueAt: inDays(19) }))
+      },
+      'POST /loans/71/renew': () => {
+        renewed71 = true
+        return json(makeLoan({ id: 71, bookTitle: 'Pragmatic Programmer', dueAt: inDays(19) }))
+      },
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Renew all eligible' }))
+
+    expect(await screen.findByText('Renewed 2 books.')).toBeInTheDocument()
+    expect(renewed70).toBe(true)
+    expect(renewed71).toBe(true)
+  })
+
+  it('shows a partial success message when some renewals are refused', async () => {
+    renderPage({
+      'GET /loans/mine': json(
+        page([
+          makeLoan({ id: 70, bookTitle: 'Clean Code', renewalsLeft: 2, dueAt: inDays(5) }),
+          makeLoan({ id: 71, bookTitle: 'Pragmatic Programmer', renewalsLeft: 1, dueAt: inDays(3) }),
+        ]),
+      ),
+      'POST /loans/70/renew': json(makeLoan({ id: 70, dueAt: inDays(19) })),
+      'POST /loans/71/renew': problem(422, 'Cannot renew', 'Another student is waiting for this book.'),
+    })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Renew all eligible' }))
+
+    expect(await screen.findByText('1 renewed, 1 could not be renewed.')).toBeInTheDocument()
+  })
+
+  it('does not show "Renew all eligible" when fewer than two loans can be renewed', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ id: 70, renewalsLeft: 2, dueAt: inDays(5) })])),
+    })
+
+    expect(await screen.findByText('Clean Code')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Renew all eligible' })).not.toBeInTheDocument()
+  })
+
   it('offers no calendar file for an overdue loan', async () => {
     renderPage({ 'GET /loans/mine': json(page([makeLoan({ status: 'OVERDUE', dueAt: inDays(-3) })])) })
 

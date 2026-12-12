@@ -67,3 +67,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-08 "Add to calendar" on My borrowings: download a loan's due date as an .ics file with a day-before reminder (4 new tests)
 - [x] 2026-12-09 Renewals left on My borrowings: Renew button shows remaining count and is disabled when exhausted (backend renewalsLeft field, 3 new tests)
 - [x] 2026-12-10 Author name on book detail page is a link to the catalogue pre-filtered by that author (PageHeader subtitle widened to ReactNode, 2 new tests)
+- [x] 2026-12-12 Active loan and overdue status on the desk issue card: loan count in grey, amber warning with overdue count when any are late (4 new tests)

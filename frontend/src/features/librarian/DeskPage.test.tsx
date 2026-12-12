@@ -14,6 +14,7 @@ function renderPage(routes: Parameters<typeof mockApi>[0] = {}) {
   const api = mockApi({
     'GET /users/me': json(makeUser('LIBRARIAN')),
     'GET /users': (url) => json(page(url.searchParams.get('q')?.toLowerCase().includes('ann') ? [ann] : [])),
+    'GET /loans': json(page([])),
     ...routes,
   })
   renderApp(
@@ -168,5 +169,57 @@ describe('DeskPage: returning', () => {
     const input = screen.getByLabelText('Barcode of the book being returned')
     expect(input).toHaveValue('')
     expect(input).toHaveFocus()
+  })
+})
+
+describe('DeskPage: loan status when student selected', () => {
+  beforeEach(() => tokenStore.clear())
+  afterEach(() => {
+    tokenStore.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it('shows "No books on loan" when the student has no active loans', async () => {
+    renderPage({ 'GET /loans': json(page([])) })
+
+    await chooseAnn()
+
+    expect(await screen.findByText('No books on loan')).toBeInTheDocument()
+  })
+
+  it('shows the total active loan count when the student has books on loan', async () => {
+    renderPage({
+      'GET /loans': (url) =>
+        url.searchParams.get('scope') === 'OVERDUE'
+          ? json(page([]))
+          : json(page([], { totalElements: 2, totalPages: 1 })),
+    })
+
+    await chooseAnn()
+
+    expect(await screen.findByText('2 books on loan')).toBeInTheDocument()
+  })
+
+  it('shows overdue count alongside the total when the student has overdue loans', async () => {
+    renderPage({
+      'GET /loans': (url) =>
+        url.searchParams.get('scope') === 'OVERDUE'
+          ? json(page([], { totalElements: 1, totalPages: 1 }))
+          : json(page([], { totalElements: 3, totalPages: 1 })),
+    })
+
+    await chooseAnn()
+
+    expect(await screen.findByText('3 books on loan · 1 overdue')).toBeInTheDocument()
+  })
+
+  it('queries the selected student\'s loans by their userId', async () => {
+    const api = renderPage({ 'GET /loans': json(page([])) })
+
+    await chooseAnn()
+    await screen.findByText('No books on loan')
+
+    const loansCalls = api.fetchMock.mock.calls.filter((c) => String(c[0]).includes('/loans') && !String(c[0]).includes('/loans/'))
+    expect(loansCalls.some((c) => new URL(String(c[0]), 'http://x').searchParams.get('userId') === '7')).toBe(true)
   })
 })

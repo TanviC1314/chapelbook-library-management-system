@@ -10,7 +10,7 @@ import { Card } from '../../components/ui/Card'
 import { TextField } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Spinner } from '../../components/ui/Spinner'
-import { formatDate, formatMoney } from '../../lib/format'
+import { formatDate, formatMoney, plural } from '../../lib/format'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 import { useFocusShortcut } from '../../lib/useFocusShortcut'
 
@@ -52,6 +52,17 @@ function IssueCard() {
     enabled: debounced.length >= 2 && !student,
   })
 
+  const activeLoans = useQuery({
+    queryKey: ['student-loans', student?.id, 'active'],
+    queryFn: () => loansApi.list({ userId: student!.id, scope: 'ACTIVE', size: 1 }),
+    enabled: !!student,
+  })
+  const overdueLoans = useQuery({
+    queryKey: ['student-loans', student?.id, 'overdue'],
+    queryFn: () => loansApi.list({ userId: student!.id, scope: 'OVERDUE', size: 1 }),
+    enabled: !!student,
+  })
+
   const issue = useMutation({
     mutationFn: () => loansApi.issue({ userId: student!.id, copyBarcode: barcode.trim() }),
     onSuccess: (loan) => {
@@ -88,6 +99,13 @@ function IssueCard() {
                 {student.email}
                 {student.studentNumber ? ` · ${student.studentNumber}` : ''}
               </p>
+              {activeLoans.data !== undefined && (
+                <p className={`mt-0.5 text-xs ${(overdueLoans.data?.totalElements ?? 0) > 0 ? 'font-medium text-amber-700' : 'text-slate-400'}`}>
+                  {activeLoans.data.totalElements === 0
+                    ? 'No books on loan'
+                    : `${activeLoans.data.totalElements} ${activeLoans.data.totalElements === 1 ? 'book' : plural('book')} on loan${(overdueLoans.data?.totalElements ?? 0) > 0 ? ` · ${overdueLoans.data!.totalElements} overdue` : ''}`}
+                </p>
+              )}
             </div>
             <Button
               variant="ghost"

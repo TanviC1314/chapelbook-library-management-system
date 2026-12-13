@@ -51,6 +51,22 @@ describe('StaffFinesPage', () => {
     await vi.waitFor(() => expect(lastQuery(api).get('status')).toBe('PAID'))
   })
 
+  it('searches fines by student name after a pause in typing', async () => {
+    const api = renderPage('LIBRARIAN', { 'GET /fines': json(page([makeFine({ userName: 'Ann Student' })])) })
+    await screen.findByText('Ann Student')
+
+    await userEvent.type(screen.getByLabelText('Search by student name'), 'ann')
+    await vi.waitFor(() => expect(lastQuery(api).get('search')).toBe('ann'))
+    expect(lastQuery(api).get('page')).toBe('0')
+  })
+
+  it('shows a search-specific empty state when no fine matches', async () => {
+    renderPage('LIBRARIAN', { 'GET /fines': json(page([])) })
+
+    await userEvent.type(await screen.findByLabelText('Search by student name'), 'nobody')
+    expect(await screen.findByText('No fines match this search')).toBeInTheDocument()
+  })
+
   it('records a payment only after confirmation', async () => {
     const api = renderPage('LIBRARIAN', {
       'GET /fines': json(page([makeFine({ id: 8, userName: 'Ann Student', amount: 2.5 })])),

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { finesApi } from '../../api/circulation'
 import { describeError } from '../../api/client'
@@ -8,13 +8,14 @@ import { useCurrentUser } from '../../auth/AuthContext'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
-import { SelectField } from '../../components/ui/Field'
+import { SelectField, TextField } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useToast } from '../../components/ui/Toast'
 import { formatDate, formatMoney } from '../../lib/format'
+import { useDebouncedValue } from '../../lib/useDebouncedValue'
 
 const PAGE_SIZE = 15
 const STATUSES: FineStatus[] = ['UNPAID', 'PAID', 'WAIVED']
@@ -32,13 +33,28 @@ export default function StaffFinesPage() {
   const requested = params.get('status')
   const status: FineStatus | undefined = requested === 'ALL' ? undefined : (STATUSES.find((s) => s === requested) ?? 'UNPAID')
   const page = Math.max(Number(params.get('page') ?? 0) || 0, 0)
+  const search = params.get('q') ?? ''
   const toast = useToast()
   const queryClient = useQueryClient()
   const [action, setAction] = useState<Action | null>(null)
+  const [searchText, setSearchText] = useState(search)
+  const debouncedSearch = useDebouncedValue(searchText, 300)
+
+  // Write the typed search into the address once the person pauses typing, resetting back to page one.
+  useEffect(() => {
+    const trimmed = debouncedSearch.trim()
+    if (trimmed === search) return
+    const next = new URLSearchParams(params)
+    if (trimmed) next.set('q', trimmed)
+    else next.delete('q')
+    next.delete('page')
+    setParams(next, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch])
 
   const fines = useQuery({
-    queryKey: ['staff-fines', { status, page }],
-    queryFn: () => finesApi.list({ status, page, size: PAGE_SIZE }),
+    queryKey: ['staff-fines', { status, search, page }],
+    queryFn: () => finesApi.list({ status, search: search || undefined, page, size: PAGE_SIZE }),
   })
 
   const settle = useMutation({
@@ -60,18 +76,40 @@ export default function StaffFinesPage() {
     <>
       <PageHeader title="Fines" subtitle="Fines raised when books come back late." />
 
-      <div className="mb-4 max-w-xs">
-        <SelectField
-          id="status"
-          label="Show"
-          value={status ?? 'ALL'}
-          onChange={(e) => setParams(e.target.value === 'UNPAID' ? {} : { status: e.target.value }, { replace: true })}
-        >
-          <option value="UNPAID">Unpaid</option>
-          <option value="PAID">Paid</option>
-          <option value="WAIVED">Waived</option>
-          <option value="ALL">All fines</option>
-        </SelectField>
+      <div className="mb-4 flex flex-wrap gap-4">
+        <div className="max-w-xs">
+          <SelectField
+            id="status"
+            label="Show"
+            value={status ?? 'ALL'}
+            onChange={(e) =>
+              setParams(
+                (p) => {
+                  const next = new URLSearchParams(p)
+                  if (e.target.value === 'UNPAID') next.delete('status')
+                  else next.set('status', e.target.value)
+                  next.delete('page')
+                  return next
+                },
+                { replace: true },
+              )
+            }
+          >
+            <option value="UNPAID">Unpaid</option>
+            <option value="PAID">Paid</option>
+            <option value="WAIVED">Waived</option>
+            <option value="ALL">All fines</option>
+          </SelectField>
+        </div>
+        <div className="max-w-xs flex-1">
+          <TextField
+            id="search"
+            label="Search by student name"
+            placeholder="e.g. Ann Student"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
+        </div>
       </div>
 
       <Card className="p-0 [&>div]:p-0">
@@ -83,7 +121,10 @@ export default function StaffFinesPage() {
         ) : fines.isError ? (
           <ErrorState error={fines.error} onRetry={() => fines.refetch()} />
         ) : fines.data.content.length === 0 ? (
-          <EmptyState title={status === 'UNPAID' ? 'No unpaid fines' : 'No fines'} message={status === 'UNPAID' ? 'Everyone is up to date.' : 'Nothing has this status.'} />
+          <EmptyState
+            title={search ? 'No fines match this search' : status === 'UNPAID' ? 'No unpaid fines' : 'No fines'}
+            message={search ? 'Check the spelling, or clear the search.' : status === 'UNPAID' ? 'Everyone is up to date.' : 'Nothing has this status.'}
+          />
         ) : (
           <>
             <ul className="divide-y divide-slate-100">
@@ -120,7 +161,12 @@ export default function StaffFinesPage() {
               totalPages={fines.data.totalPages}
               totalElements={fines.data.totalElements}
               noun="fine"
-              onPageChange={(next) => setParams({ ...(requested ? { status: requested } : {}), ...(next ? { page: String(next) } : {}) }, { replace: true })}
+              onPageChange={(next) =>
+                setParams(
+                  { ...(requested ? { status: requested } : {}), ...(search ? { q: search } : {}), ...(next ? { page: String(next) } : {}) },
+                  { replace: true },
+                )
+              }
             />
           </>
         )}

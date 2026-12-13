@@ -28,7 +28,7 @@ export const loansApi = {
 export const finesApi = {
   mine: (filter: { status?: FineStatus } & Paging = {}) => request<PageResponse<Fine>>('/fines/mine', { query: { ...filter } }),
   balance: () => request<FineBalance>('/fines/mine/balance'),
-  list: (filter: { userId?: number; status?: FineStatus } & Paging = {}) =>
+  list: (filter: { userId?: number; status?: FineStatus; search?: string } & Paging = {}) =>
     request<PageResponse<Fine>>('/fines', { query: { ...filter } }),
   pay: (id: number) => request<Fine>(`/fines/${id}/pay`, { method: 'POST' }),
   waive: (id: number) => request<Fine>(`/fines/${id}/waive`, { method: 'POST' }),

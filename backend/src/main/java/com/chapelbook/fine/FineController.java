@@ -49,8 +49,9 @@ public class FineController {
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public PageResponse<FineResponse> list(@RequestParam(required = false) Long userId,
             @RequestParam(required = false) FineStatus status,
+            @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return fines.list(userId, status, pageable(page, size));
+        return fines.list(userId, status, search, pageable(page, size));
     }
 
     /** A librarian records that the student paid this fine in full. */

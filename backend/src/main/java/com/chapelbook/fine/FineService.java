@@ -43,8 +43,12 @@ public class FineService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<FineResponse> list(Long userId, FineStatus status, Pageable pageable) {
-        var page = userId != null
+    public PageResponse<FineResponse> list(Long userId, FineStatus status, String search, Pageable pageable) {
+        String trimmedSearch = search == null || search.isBlank() ? null : search.trim();
+        var page = trimmedSearch != null
+                ? (status == null ? fines.findByUserFullNameContainingIgnoreCase(trimmedSearch, pageable)
+                        : fines.findByUserFullNameContainingIgnoreCaseAndStatus(trimmedSearch, status, pageable))
+                : userId != null
                 ? (status == null ? fines.findByUserId(userId, pageable) : fines.findByUserIdAndStatus(userId, status, pageable))
                 : (status == null ? fines.findAll(pageable) : fines.findByStatus(status, pageable));
         return PageResponse.of(page, FineResponse::from);

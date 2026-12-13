@@ -18,6 +18,7 @@ import com.chapelbook.support.PostgresTestContainerConfig;
 import com.chapelbook.support.TestAuth;
 import com.chapelbook.user.Role;
 import com.chapelbook.user.User;
+import com.chapelbook.user.UserRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -28,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,6 +55,10 @@ class FineApiIntegrationTest {
     private BorrowRecordRepository loans;
     @Autowired
     private FineRepository fines;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private PasswordEncoder encoder;
 
     private Category category;
     private User student;
@@ -134,6 +140,30 @@ class FineApiIntegrationTest {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/v1/fines").header("Authorization", studentToken)).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/fines/mine").header("Authorization", librarian)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void staffSearchFinesByStudentNameCaseInsensitivelyAndCombinedWithStatus() throws Exception {
+        int n = SEQ.incrementAndGet();
+        User zeta = users.saveAndFlush(new User("zeta-" + n + "@example.com", encoder.encode("password-123"),
+                "Zelda Zephyr " + n, Role.STUDENT, "T-" + n));
+        Fine unpaid = fine(zeta, "2.00");
+        Fine paid = fine(zeta, "1.50");
+        paid.markPaid(Instant.now());
+        fines.saveAndFlush(paid);
+        fine(otherStudent, "9.00");
+
+        mvc.perform(get("/api/v1/fines").param("search", "zelda zephyr " + n).header("Authorization", librarian))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/v1/fines")
+                        .param("search", "ZEPHYR " + n)
+                        .param("status", "UNPAID")
+                        .header("Authorization", librarian))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(unpaid.getId()));
+        mvc.perform(get("/api/v1/fines").param("search", "no such student anywhere").header("Authorization", admin))
+                .andExpect(jsonPath("$.totalElements").value(0));
     }
 
     @Test

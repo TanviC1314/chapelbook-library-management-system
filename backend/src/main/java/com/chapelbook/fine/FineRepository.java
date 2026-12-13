@@ -29,6 +29,13 @@ public interface FineRepository extends JpaRepository<Fine, Long> {
     @EntityGraph(attributePaths = {"borrowRecord", "borrowRecord.copy", "borrowRecord.copy.book", "user"})
     Page<Fine> findByStatus(FineStatus status, Pageable pageable);
 
+    /** Staff search by student name, case-insensitive and matching anywhere in the name. */
+    @EntityGraph(attributePaths = {"borrowRecord", "borrowRecord.copy", "borrowRecord.copy.book", "user"})
+    Page<Fine> findByUserFullNameContainingIgnoreCase(String search, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"borrowRecord", "borrowRecord.copy", "borrowRecord.copy.book", "user"})
+    Page<Fine> findByUserFullNameContainingIgnoreCaseAndStatus(String search, FineStatus status, Pageable pageable);
+
     Optional<Fine> findByBorrowRecordId(Long borrowRecordId);
 
     boolean existsByBorrowRecordId(Long borrowRecordId);

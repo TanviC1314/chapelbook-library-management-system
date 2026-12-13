@@ -69,3 +69,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-10 Author name on book detail page is a link to the catalogue pre-filtered by that author (PageHeader subtitle widened to ReactNode, 2 new tests)
 - [x] 2026-12-12 Active loan and overdue status on the desk issue card: loan count in grey, amber warning with overdue count when any are late (4 new tests)
 - [x] 2026-12-12 "Renew all eligible" button on My borrowings: batch-renews all ACTIVE loans with renewals left in one click, shows a summary toast, 4 new tests
+- [x] 2026-12-13 Search fines by student name on the staff fines page: debounced search box backed by a new GET /api/v1/fines search param, combinable with the status filter, 3 new backend tests and 2 new frontend tests

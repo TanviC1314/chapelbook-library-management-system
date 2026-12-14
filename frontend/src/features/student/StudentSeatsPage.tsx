@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useToast } from '../../components/ui/Toast'
+import { downloadSeatBooking } from '../../lib/calendar'
 import { formatDate, formatTime } from '../../lib/format'
 import { checkSeatWindow, defaultWindow, MAX_DAYS_AHEAD, MAX_HOURS, MIN_MINUTES } from '../../lib/seatWindow'
 
@@ -209,9 +210,20 @@ export default function StudentSeatsPage() {
                       <StatusBadge status={b.status} />
                     </div>
                   </div>
-                  <Button variant="secondary" onClick={() => setToCancel(b)} aria-label={`Cancel booking for seat ${b.seatLabel}`}>
-                    Cancel
-                  </Button>
+                  <div className="flex flex-col items-end gap-2">
+                    {b.status === 'BOOKED' && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => downloadSeatBooking({ ...b, bookingId: b.id })}
+                        aria-label={`Add seat ${b.seatLabel} booking to calendar`}
+                      >
+                        Add to calendar
+                      </Button>
+                    )}
+                    <Button variant="secondary" onClick={() => setToCancel(b)} aria-label={`Cancel booking for seat ${b.seatLabel}`}>
+                      Cancel
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>

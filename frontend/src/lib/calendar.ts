@@ -49,3 +49,45 @@ export function downloadDueDate(loan: DueEvent): void {
   a.click()
   URL.revokeObjectURL(url)
 }
+
+/** An instant in UTC, for a timed event that must land at the same moment everywhere. */
+const instant = (date: Date) =>
+  `${date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`
+
+export interface SeatBookingEvent {
+  bookingId: number
+  seatLabel: string
+  zone: string
+  startsAt: string
+  endsAt: string
+}
+
+/** A timed event for a study seat booking, at the seat's start and end time. */
+export function seatBookingCalendar(booking: SeatBookingEvent, now: Date = new Date()): string {
+  const summary = escapeText(`Study seat ${booking.seatLabel}`)
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//ChapelBook//Library//EN',
+    'BEGIN:VEVENT',
+    `UID:seat-booking-${booking.bookingId}@chapelbook`,
+    `DTSTAMP:${instant(now)}`,
+    `DTSTART:${instant(new Date(booking.startsAt))}`,
+    `DTEND:${instant(new Date(booking.endsAt))}`,
+    `SUMMARY:${summary}`,
+    `DESCRIPTION:${escapeText(`Library study seat booking, zone ${booking.zone}.`)}`,
+    `LOCATION:${escapeText(`Seat ${booking.seatLabel}, ${booking.zone}`)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n')
+}
+
+export function downloadSeatBooking(booking: SeatBookingEvent): void {
+  const url = URL.createObjectURL(new Blob([seatBookingCalendar(booking)], { type: 'text/calendar;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `chapelbook-seat-${booking.bookingId}.ics`
+  a.click()
+  URL.revokeObjectURL(url)
+}

@@ -171,6 +171,19 @@ describe('StudentSeatsPage', () => {
     expect(await screen.findByText('You have no upcoming seat bookings.')).toBeInTheDocument()
   })
 
+  it('downloads an upcoming booking as a calendar file', async () => {
+    const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:seat')
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL: vi.fn() }))
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    renderPage({ 'GET /seat-bookings/mine': json(page([makeSeatBooking()])) })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add seat Q-01 booking to calendar' }))
+
+    expect(createObjectURL.mock.calls[0][0].type).toBe('text/calendar;charset=utf-8')
+    expect(click).toHaveBeenCalledOnce()
+    click.mockRestore()
+  })
+
   it('shows an error with a retry when seats cannot be loaded', async () => {
     let calls = 0
     renderPage({ 'GET /seats': () => (++calls === 1 ? problem(500, 'Server error', 'Something went wrong on our side.') : json(seats)) })

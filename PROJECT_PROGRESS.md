@@ -71,3 +71,4 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-12 "Renew all eligible" button on My borrowings: batch-renews all ACTIVE loans with renewals left in one click, shows a summary toast, 4 new tests
 - [x] 2026-12-13 Search fines by student name on the staff fines page: debounced search box backed by a new GET /api/v1/fines search param, combinable with the status filter, 3 new backend tests and 2 new frontend tests
 - [x] 2026-12-14 "Add to calendar" on My study seats: download an upcoming seat booking as a timed .ics file (new seatBookingCalendar helper reusing the existing calendar module, 4 new tests)
+- [x] 2026-12-15 Unpaid fines on the issue desk: the chosen student's balance is shown under their loan count, red with the threshold when borrowing is blocked, backed by a new staff GET /api/v1/fines/balance endpoint (4 backend and 4 frontend tests)

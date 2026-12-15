@@ -178,7 +178,7 @@ it, call `POST /api/v1/auth/login`, copy the `accessToken`, press **Authorize** 
 | `GET /api/v1/loans/mine`, `GET`, `POST /api/v1/loans/{id}`, `/{id}/renew` | student (own); staff for any |
 | `GET /api/v1/loans` (scope `ALL`/`ACTIVE`/`OVERDUE`, `userId`) | librarian, admin |
 | `GET /api/v1/fines/mine`, `/mine/balance` | student |
-| `GET /api/v1/fines`, `POST /api/v1/fines/{id}/pay` | librarian, admin |
+| `GET /api/v1/fines`, `GET /api/v1/fines/balance`, `POST /api/v1/fines/{id}/pay` | librarian, admin |
 | `POST /api/v1/fines/{id}/waive` | admin |
 | `GET /api/v1/seats` (zone, free-in-window `from`/`to`) | any signed-in user |
 | `POST`, `PUT /api/v1/seats` | librarian, admin |

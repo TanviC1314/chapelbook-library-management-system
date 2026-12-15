@@ -28,6 +28,8 @@ export const loansApi = {
 export const finesApi = {
   mine: (filter: { status?: FineStatus } & Paging = {}) => request<PageResponse<Fine>>('/fines/mine', { query: { ...filter } }),
   balance: () => request<FineBalance>('/fines/mine/balance'),
+  /** Staff only: what a named student owes, for the desk. */
+  balanceOf: (userId: number) => request<FineBalance>('/fines/balance', { query: { userId } }),
   list: (filter: { userId?: number; status?: FineStatus; search?: string } & Paging = {}) =>
     request<PageResponse<Fine>>('/fines', { query: { ...filter } }),
   pay: (id: number) => request<Fine>(`/fines/${id}/pay`, { method: 'POST' }),

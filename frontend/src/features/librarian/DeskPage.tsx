@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { usersApi } from '../../api/admin'
-import { loansApi } from '../../api/circulation'
+import { finesApi, loansApi } from '../../api/circulation'
 import { describeError } from '../../api/client'
 import type { Loan, User } from '../../api/types'
 import { Alert } from '../../components/ui/Alert'
@@ -30,7 +30,7 @@ export default function DeskPage() {
 function useRefreshAfterDeskAction() {
   const queryClient = useQueryClient()
   return () => {
-    for (const key of ['dashboard', 'staff-books', 'copies', 'book', 'books', 'staff-reservations', 'staff-fines', 'overdue']) {
+    for (const key of ['dashboard', 'staff-books', 'copies', 'book', 'books', 'staff-reservations', 'staff-fines', 'student-fine-balance', 'overdue']) {
       void queryClient.invalidateQueries({ queryKey: [key] })
     }
   }
@@ -60,6 +60,11 @@ function IssueCard() {
   const overdueLoans = useQuery({
     queryKey: ['student-loans', student?.id, 'overdue'],
     queryFn: () => loansApi.list({ userId: student!.id, scope: 'OVERDUE', size: 1 }),
+    enabled: !!student,
+  })
+  const fineBalance = useQuery({
+    queryKey: ['student-fine-balance', student?.id],
+    queryFn: () => finesApi.balanceOf(student!.id),
     enabled: !!student,
   })
 
@@ -104,6 +109,12 @@ function IssueCard() {
                   {activeLoans.data.totalElements === 0
                     ? 'No books on loan'
                     : `${activeLoans.data.totalElements} ${activeLoans.data.totalElements === 1 ? 'book' : plural('book')} on loan${(overdueLoans.data?.totalElements ?? 0) > 0 ? ` · ${overdueLoans.data!.totalElements} overdue` : ''}`}
+                </p>
+              )}
+              {fineBalance.data !== undefined && fineBalance.data.unpaid > 0 && (
+                <p className={`mt-0.5 text-xs font-medium ${fineBalance.data.blocked ? 'text-red-700' : 'text-amber-700'}`}>
+                  Owes {formatMoney(fineBalance.data.unpaid)} in fines
+                  {fineBalance.data.blocked ? ' · borrowing blocked until it is under ' + formatMoney(fineBalance.data.borrowingBlockedAbove) : ''}
                 </p>
               )}
             </div>

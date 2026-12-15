@@ -15,6 +15,7 @@ function renderPage(routes: Parameters<typeof mockApi>[0] = {}) {
     'GET /users/me': json(makeUser('LIBRARIAN')),
     'GET /users': (url) => json(page(url.searchParams.get('q')?.toLowerCase().includes('ann') ? [ann] : [])),
     'GET /loans': json(page([])),
+    'GET /fines/balance': json({ unpaid: 0, borrowingBlockedAbove: 5, blocked: false }),
     ...routes,
   })
   renderApp(
@@ -211,6 +212,43 @@ describe('DeskPage: loan status when student selected', () => {
     await chooseAnn()
 
     expect(await screen.findByText('3 books on loan · 1 overdue')).toBeInTheDocument()
+  })
+
+  it('says nothing about fines when the student owes nothing', async () => {
+    renderPage()
+
+    await chooseAnn()
+    await screen.findByText('No books on loan')
+
+    expect(screen.queryByText(/in fines/)).not.toBeInTheDocument()
+  })
+
+  it('warns what the student owes when they have unpaid fines', async () => {
+    renderPage({ 'GET /fines/balance': json({ unpaid: 2.5, borrowingBlockedAbove: 5, blocked: false }) })
+
+    await chooseAnn()
+
+    expect(await screen.findByText(/Owes .*2\.50 in fines/)).toBeInTheDocument()
+    expect(screen.queryByText(/borrowing blocked/)).not.toBeInTheDocument()
+  })
+
+  it('says borrowing is blocked when the unpaid fines are over the limit', async () => {
+    renderPage({ 'GET /fines/balance': json({ unpaid: 7.5, borrowingBlockedAbove: 5, blocked: true }) })
+
+    await chooseAnn()
+
+    expect(await screen.findByText(/Owes .*7\.50 in fines · borrowing blocked until it is under .*5\.00/)).toBeInTheDocument()
+  })
+
+  it('asks for the balance of the selected student only', async () => {
+    const api = renderPage({ 'GET /fines/balance': json({ unpaid: 1, borrowingBlockedAbove: 5, blocked: false }) })
+
+    await chooseAnn()
+    await screen.findByText(/in fines/)
+
+    const balanceCalls = api.fetchMock.mock.calls.filter((c) => new URL(String(c[0]), 'http://x').pathname === '/api/v1/fines/balance')
+    expect(balanceCalls).not.toHaveLength(0)
+    expect(balanceCalls.every((c) => new URL(String(c[0]), 'http://x').searchParams.get('userId') === '7')).toBe(true)
   })
 
   it('queries the selected student\'s loans by their userId', async () => {

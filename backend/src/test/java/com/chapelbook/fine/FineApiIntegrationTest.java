@@ -167,6 +167,55 @@ class FineApiIntegrationTest {
     }
 
     @Test
+    void staffReadAStudentsBalanceAndItCountsOnlyThatStudentsUnpaidFines() throws Exception {
+        fine(student, "2.00");
+        Fine paid = fine(student, "9.00");
+        paid.markPaid(Instant.now());
+        fines.saveAndFlush(paid);
+        fine(otherStudent, "4.00");
+
+        mvc.perform(get("/api/v1/fines/balance").param("userId", student.getId().toString())
+                        .header("Authorization", librarian))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unpaid").value(2.0))
+                .andExpect(jsonPath("$.borrowingBlockedAbove").value(5.0))
+                .andExpect(jsonPath("$.blocked").value(false));
+        mvc.perform(get("/api/v1/fines/balance").param("userId", otherStudent.getId().toString())
+                        .header("Authorization", admin))
+                .andExpect(jsonPath("$.unpaid").value(4.0));
+    }
+
+    @Test
+    void aStudentsBalanceReportsWhenBorrowingIsBlocked() throws Exception {
+        fine(student, "4.00");
+        fine(student, "2.00");
+
+        mvc.perform(get("/api/v1/fines/balance").param("userId", student.getId().toString())
+                        .header("Authorization", librarian))
+                .andExpect(jsonPath("$.unpaid").value(6.0))
+                .andExpect(jsonPath("$.blocked").value(true));
+    }
+
+    @Test
+    void onlyStaffCanReadAnotherStudentsBalance() throws Exception {
+        fine(otherStudent, "3.00");
+
+        mvc.perform(get("/api/v1/fines/balance").param("userId", otherStudent.getId().toString())
+                        .header("Authorization", studentToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/fines/balance").param("userId", otherStudent.getId().toString()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aBalanceForAnUnknownStudentIsA404AndAMissingUserIdIsRejected() throws Exception {
+        mvc.perform(get("/api/v1/fines/balance").param("userId", "999999").header("Authorization", librarian))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/fines/balance").header("Authorization", librarian))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void aLibrarianRecordsPaymentOnceAndTheBalanceDrops() throws Exception {
         Fine fine = fine(student, "2.00");
 

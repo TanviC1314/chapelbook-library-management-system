@@ -45,6 +45,13 @@ public class FineController {
         return fines.balance(caller.id());
     }
 
+    /** What a student owes, for staff at the desk: the balance is needed before lending another book. */
+    @GetMapping("/balance")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public FineBalanceResponse balanceOf(@RequestParam Long userId) {
+        return fines.balanceOf(userId);
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public PageResponse<FineResponse> list(@RequestParam(required = false) Long userId,

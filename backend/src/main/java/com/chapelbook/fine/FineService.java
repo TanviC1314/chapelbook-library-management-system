@@ -4,6 +4,7 @@ import com.chapelbook.common.ConflictException;
 import com.chapelbook.common.PageResponse;
 import com.chapelbook.common.ResourceNotFoundException;
 import com.chapelbook.config.LibraryProperties;
+import com.chapelbook.user.UserRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import org.springframework.data.domain.Pageable;
@@ -19,11 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class FineService {
 
     private final FineRepository fines;
+    private final UserRepository users;
     private final LibraryProperties policy;
     private final Clock clock;
 
-    public FineService(FineRepository fines, LibraryProperties policy, Clock clock) {
+    public FineService(FineRepository fines, UserRepository users, LibraryProperties policy, Clock clock) {
         this.fines = fines;
+        this.users = users;
         this.policy = policy;
         this.clock = clock;
     }
@@ -40,6 +43,15 @@ public class FineService {
         BigDecimal unpaid = fines.sumAmountByUserAndStatus(userId, FineStatus.UNPAID);
         return new FineBalanceResponse(unpaid, policy.borrowingBlockedAbove(),
                 unpaid.compareTo(policy.borrowingBlockedAbove()) > 0);
+    }
+
+    /** The same balance, asked for by staff about a named student. Unknown students are reported, not silently zero. */
+    @Transactional(readOnly = true)
+    public FineBalanceResponse balanceOf(long userId) {
+        if (!users.existsById(userId)) {
+            throw new ResourceNotFoundException("User not found.");
+        }
+        return balance(userId);
     }
 
     @Transactional(readOnly = true)

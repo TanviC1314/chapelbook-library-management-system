@@ -57,6 +57,11 @@ export interface Copy {
   shelfLocation: string | null
 }
 
+export interface ShelfLocation {
+  shelfLocation: string
+  availableCopies: number
+}
+
 export type ReservationStatus = 'PENDING' | 'READY' | 'FULFILLED' | 'CANCELLED' | 'EXPIRED'
 
 export interface Reservation {

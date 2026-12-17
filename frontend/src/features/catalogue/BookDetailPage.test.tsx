@@ -11,7 +11,7 @@ import BookDetailPage from './BookDetailPage'
 
 function renderDetail(role: Role, routes: Parameters<typeof mockApi>[0]) {
   tokenStore.set(makeToken())
-  const api = mockApi({ 'GET /users/me': json(makeUser(role)), ...routes })
+  const api = mockApi({ 'GET /users/me': json(makeUser(role)), 'GET /books/10/shelf-locations': json([]), ...routes })
   renderApp(
     <Routes>
       <Route element={<ProtectedRoute />}>
@@ -176,6 +176,53 @@ describe('BookDetailPage', () => {
 
     const authorLink = await screen.findByRole('link', { name: 'Robert C. Martin' })
     expect(authorLink).toHaveAttribute('href', '/catalogue?q=Robert%20C.%20Martin')
+  })
+
+  it('tells a reader which shelf to walk to when copies are on the shelf', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook({ availableCopies: 3 })),
+      'GET /books/10/shelf-locations': json([
+        { shelfLocation: 'A-12', availableCopies: 2 },
+        { shelfLocation: 'B-03', availableCopies: 1 },
+      ]),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    expect(await screen.findByText('On the shelf at A-12 (2 copies) and B-03.')).toBeInTheDocument()
+  })
+
+  it('sends a reader to the desk when the available copies have no recorded shelf mark', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook()),
+      'GET /books/10/shelf-locations': json([]),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    expect(await screen.findByText('A copy is on the shelf; ask at the desk where to find it.')).toBeInTheDocument()
+  })
+
+  it('does not ask where copies are when every copy is out', async () => {
+    const api = renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook({ availableCopies: 0 })),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    await screen.findByRole('button', { name: 'Join the queue' })
+
+    expect(api.callsTo('GET', '/books/10/shelf-locations')).toHaveLength(0)
+    expect(screen.queryByText(/On the shelf at/)).not.toBeInTheDocument()
+  })
+
+  it('shows the shelf location to staff as well', async () => {
+    renderDetail('LIBRARIAN', {
+      'GET /books/10': json(makeBook()),
+      'GET /books/10/shelf-locations': json([{ shelfLocation: 'C-07', availableCopies: 1 }]),
+    })
+
+    expect(await screen.findByText('On the shelf at C-07.')).toBeInTheDocument()
   })
 
   it('shows a clear error when the book does not exist', async () => {

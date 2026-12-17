@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { formatDate } from '../../lib/format'
+import { describeShelfLocations } from '../../lib/shelfLocations'
 import { RelatedBooks } from './RelatedBooks'
 
 export default function BookDetailPage() {
@@ -43,6 +44,13 @@ export default function BookDetailPage() {
   })
   const hasOnLoan: boolean = !!myLoans.data?.content.some((l) => l.bookId === bookId)
 
+  // Where the copies that are on the shelf can be found. Only worth asking when something is on the shelf.
+  const shelf = useQuery({
+    queryKey: ['book', bookId, 'shelf-locations'],
+    queryFn: () => catalogueApi.shelfLocations(bookId),
+    enabled: Number.isFinite(bookId) && (book.data?.availableCopies ?? 0) > 0,
+  })
+
   const reserve = useMutation({
     mutationFn: () => reservationsApi.reserve(bookId),
     onSuccess: (reservation) => {
@@ -69,6 +77,7 @@ export default function BookDetailPage() {
 
   const b = book.data
   const canTakeNow = b.availableCopies > 0
+  const shelfText = describeShelfLocations(shelf.data ?? [])
 
   return (
     <>
@@ -103,6 +112,12 @@ export default function BookDetailPage() {
               ? `${b.pendingReservations} ${b.pendingReservations === 1 ? 'student is' : 'students are'} waiting for this book.`
               : 'Nobody is waiting for this book.'}
           </p>
+
+          {canTakeNow && shelf.data && (
+            <p className="mt-2 text-sm text-slate-600">
+              {shelfText !== '' ? `On the shelf at ${shelfText}.` : 'A copy is on the shelf; ask at the desk where to find it.'}
+            </p>
+          )}
 
           {isStudent && (
             <div className="mt-5">

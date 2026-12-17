@@ -32,6 +32,21 @@ public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
     List<CopyStatusCount> countByBookIds(@Param("bookIds") Collection<Long> bookIds);
 
     /**
+     * The shelf locations of the copies of a title that are on the shelf right now, with how many sit at each.
+     * Copies with no recorded location are left out: there is nowhere to send a reader for those.
+     */
+    @Query("""
+            select c.shelfLocation as shelfLocation, count(c) as availableCopies
+            from BookCopy c
+            where c.book.id = :bookId
+              and c.status = com.chapelbook.book.CopyStatus.AVAILABLE
+              and c.shelfLocation is not null
+            group by c.shelfLocation
+            order by c.shelfLocation
+            """)
+    List<ShelfLocationCount> findAvailableShelfLocations(@Param("bookId") Long bookId);
+
+    /**
      * Loads a copy and takes a row lock until the transaction ends. Used when lending or holding a
      * copy so two librarians cannot act on the same copy at the same moment.
      */

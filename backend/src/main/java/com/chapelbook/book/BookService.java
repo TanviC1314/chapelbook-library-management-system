@@ -114,6 +114,18 @@ public class BookService {
                 .toList();
     }
 
+    /**
+     * Where to find a title on the shelves: the locations of its copies that are available right now, with a count
+     * for each. Barcodes and copy statuses stay staff-only, so this is safe for a student to see.
+     */
+    @Transactional(readOnly = true)
+    public List<ShelfLocationResponse> shelfLocations(Long bookId) {
+        find(bookId);
+        return copies.findAvailableShelfLocations(bookId).stream()
+                .map(row -> new ShelfLocationResponse(row.getShelfLocation(), row.getAvailableCopies()))
+                .toList();
+    }
+
     @Transactional
     public void delete(Long id) {
         Book book = find(id);

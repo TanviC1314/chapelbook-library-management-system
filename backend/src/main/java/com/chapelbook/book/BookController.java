@@ -56,6 +56,12 @@ public class BookController {
         return books.get(id);
     }
 
+    /** Where to find this title on the shelves: the shelf locations of the copies that are available right now. */
+    @GetMapping("/{id}/shelf-locations")
+    public List<ShelfLocationResponse> shelfLocations(@PathVariable Long id) {
+        return books.shelfLocations(id);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")

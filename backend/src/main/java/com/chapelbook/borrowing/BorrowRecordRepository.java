@@ -60,6 +60,13 @@ public interface BorrowRecordRepository extends JpaRepository<BorrowRecord, Long
     @Query("select l.copy.book.id from BorrowRecord l where l.id = :id")
     Optional<Long> findBookId(@Param("id") Long id);
 
+    /** How many copies of this title are out on loan right now. */
+    long countByCopyBookIdAndReturnedAtIsNull(Long bookId);
+
+    /** The soonest due date among the open loans of this title's copies; empty when no copy is out. */
+    @Query("select min(b.dueAt) from BorrowRecord b where b.returnedAt is null and b.copy.book.id = :bookId")
+    Optional<Instant> findEarliestDueAtForBook(@Param("bookId") Long bookId);
+
     /** Book ids ranked by borrow count since {@code from}, most borrowed first. */
     @Query("""
             select br.copy.book.id from BorrowRecord br

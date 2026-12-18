@@ -126,6 +126,22 @@ public class BookService {
                 .toList();
     }
 
+    /**
+     * When a title can be expected back: the soonest due date among the copies that are out on loan.
+     * Due dates are not personal, so this is safe for any reader to see; borrowers' names are not exposed.
+     */
+    @Transactional(readOnly = true)
+    public NextReturnResponse nextReturn(Long bookId) {
+        find(bookId);
+        long onLoan = loans.countByCopyBookIdAndReturnedAtIsNull(bookId);
+        if (onLoan == 0) {
+            return NextReturnResponse.nothingOut();
+        }
+        Instant dueAt = loans.findEarliestDueAtForBook(bookId).orElse(null);
+        boolean overdue = dueAt != null && dueAt.isBefore(Instant.now(clock));
+        return new NextReturnResponse(dueAt, onLoan, overdue);
+    }
+
     @Transactional
     public void delete(Long id) {
         Book book = find(id);

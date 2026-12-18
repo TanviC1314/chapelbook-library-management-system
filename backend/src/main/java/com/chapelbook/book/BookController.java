@@ -62,6 +62,12 @@ public class BookController {
         return books.shelfLocations(id);
     }
 
+    /** When this title is expected back: the soonest due date among the copies that are out on loan. */
+    @GetMapping("/{id}/next-return")
+    public NextReturnResponse nextReturn(@PathVariable Long id) {
+        return books.nextReturn(id);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")

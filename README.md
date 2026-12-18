@@ -170,6 +170,7 @@ it, call `POST /api/v1/auth/login`, copy the `accessToken`, press **Authorize** 
 | `POST`, `PUT`, `DELETE /api/v1/categories` | librarian, admin |
 | `GET /api/v1/books` (search `q`, `categoryId`, `availableOnly`, `sort`, paging), `GET /api/v1/books/{id}` | any signed-in user |
 | `GET /api/v1/books/{id}/shelf-locations` (where the available copies sit) | any signed-in user |
+| `GET /api/v1/books/{id}/next-return` (when the first copy on loan is due back) | any signed-in user |
 | `POST`, `PUT`, `DELETE /api/v1/books` | librarian, admin |
 | `GET`, `POST /api/v1/books/{id}/copies`, `PATCH /api/v1/copies/{id}` | librarian, admin |
 | `POST /api/v1/reservations`, `GET /api/v1/reservations/mine` | student |

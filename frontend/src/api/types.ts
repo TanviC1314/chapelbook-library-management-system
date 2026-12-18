@@ -62,6 +62,13 @@ export interface ShelfLocation {
   availableCopies: number
 }
 
+export interface NextReturn {
+  /** The soonest due date among the copies on loan; null when nothing is out. */
+  dueAt: string | null
+  copiesOnLoan: number
+  overdue: boolean
+}
+
 export type ReservationStatus = 'PENDING' | 'READY' | 'FULFILLED' | 'CANCELLED' | 'EXPIRED'
 
 export interface Reservation {

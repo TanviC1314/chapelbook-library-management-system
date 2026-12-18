@@ -50,6 +50,7 @@ describe('API endpoints', () => {
     ['pay a fine', () => finesApi.pay(4), 'POST', '/api/v1/fines/4/pay', undefined],
     ['waive a fine', () => finesApi.waive(4), 'POST', '/api/v1/fines/4/waive', undefined],
     ['shelf locations of a title', () => catalogueApi.shelfLocations(10), 'GET', '/api/v1/books/10/shelf-locations', undefined],
+    ['next return of a title', () => catalogueApi.nextReturn(10), 'GET', '/api/v1/books/10/next-return', undefined],
     ['my fine balance', () => finesApi.balance(), 'GET', '/api/v1/fines/mine/balance', undefined],
     ['book a seat', () => seatsApi.book({ seatId: 1, startsAt: 'a', endsAt: 'b' }), 'POST', '/api/v1/seat-bookings', { seatId: 1, startsAt: 'a', endsAt: 'b' }],
     ['cancel a seat booking', () => seatsApi.cancel(3), 'DELETE', '/api/v1/seat-bookings/3', undefined],

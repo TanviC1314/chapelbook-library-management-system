@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { formatDate } from '../../lib/format'
+import { describeNextReturn } from '../../lib/nextReturn'
 import { describeShelfLocations } from '../../lib/shelfLocations'
 import { RelatedBooks } from './RelatedBooks'
 
@@ -51,6 +52,13 @@ export default function BookDetailPage() {
     enabled: Number.isFinite(bookId) && (book.data?.availableCopies ?? 0) > 0,
   })
 
+  // When every copy is out, when the first one is due back. Only asked when there is a wait to describe.
+  const nextReturn = useQuery({
+    queryKey: ['book', bookId, 'next-return'],
+    queryFn: () => catalogueApi.nextReturn(bookId),
+    enabled: Number.isFinite(bookId) && book.data?.availableCopies === 0 && (book.data?.totalCopies ?? 0) > 0,
+  })
+
   const reserve = useMutation({
     mutationFn: () => reservationsApi.reserve(bookId),
     onSuccess: (reservation) => {
@@ -78,6 +86,7 @@ export default function BookDetailPage() {
   const b = book.data
   const canTakeNow = b.availableCopies > 0
   const shelfText = describeShelfLocations(shelf.data ?? [])
+  const nextReturnText = describeNextReturn(nextReturn.data)
 
   return (
     <>
@@ -118,6 +127,8 @@ export default function BookDetailPage() {
               {shelfText !== '' ? `On the shelf at ${shelfText}.` : 'A copy is on the shelf; ask at the desk where to find it.'}
             </p>
           )}
+
+          {!canTakeNow && nextReturnText !== '' && <p className="mt-2 text-sm text-slate-600">{nextReturnText}</p>}
 
           {isStudent && (
             <div className="mt-5">

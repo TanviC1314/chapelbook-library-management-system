@@ -11,7 +11,12 @@ import BookDetailPage from './BookDetailPage'
 
 function renderDetail(role: Role, routes: Parameters<typeof mockApi>[0]) {
   tokenStore.set(makeToken())
-  const api = mockApi({ 'GET /users/me': json(makeUser(role)), 'GET /books/10/shelf-locations': json([]), ...routes })
+  const api = mockApi({
+    'GET /users/me': json(makeUser(role)),
+    'GET /books/10/shelf-locations': json([]),
+    'GET /books/10/next-return': json({ dueAt: null, copiesOnLoan: 0, overdue: false }),
+    ...routes,
+  })
   renderApp(
     <Routes>
       <Route element={<ProtectedRoute />}>
@@ -223,6 +228,43 @@ describe('BookDetailPage', () => {
     })
 
     expect(await screen.findByText('On the shelf at C-07.')).toBeInTheDocument()
+  })
+
+  it('tells a reader when the first copy is due back while every copy is out', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook({ availableCopies: 0 })),
+      'GET /books/10/next-return': json({ dueAt: '2030-03-04T09:00:00Z', copiesOnLoan: 3, overdue: false }),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    expect(await screen.findByText(/The first of 3 copies out is due back on/)).toBeInTheDocument()
+  })
+
+  it('promises no date when the copy due back first is already overdue', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook({ availableCopies: 0 })),
+      'GET /books/10/next-return': json({ dueAt: '2020-01-01T09:00:00Z', copiesOnLoan: 1, overdue: true }),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    expect(
+      await screen.findByText('The copy that is out is overdue, so it could come back any day.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/due back on/)).not.toBeInTheDocument()
+  })
+
+  it('does not ask when a copy is coming back while one is on the shelf', async () => {
+    const api = renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook({ availableCopies: 2 })),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    await screen.findByRole('button', { name: 'Reserve a copy' })
+
+    expect(api.callsTo('GET', '/books/10/next-return')).toHaveLength(0)
   })
 
   it('shows a clear error when the book does not exist', async () => {

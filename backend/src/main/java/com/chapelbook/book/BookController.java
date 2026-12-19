@@ -2,10 +2,12 @@ package com.chapelbook.book;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.chapelbook.common.PageResponse;
+import com.chapelbook.security.AuthenticatedUser;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -66,6 +68,13 @@ public class BookController {
     @GetMapping("/{id}/next-return")
     public NextReturnResponse nextReturn(@PathVariable Long id) {
         return books.nextReturn(id);
+    }
+
+    /** Whether the signed-in student has borrowed this title before, and when they last did. */
+    @GetMapping("/{id}/my-history")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ReadingHistoryResponse myHistory(@AuthenticationPrincipal AuthenticatedUser caller, @PathVariable Long id) {
+        return books.readingHistory(id, caller.id());
     }
 
     @PostMapping

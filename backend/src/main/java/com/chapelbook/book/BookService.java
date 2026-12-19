@@ -142,6 +142,22 @@ public class BookService {
         return new NextReturnResponse(dueAt, onLoan, overdue);
     }
 
+    /**
+     * Whether the signed-in reader has borrowed this title before, and when they last did. Scoped to the
+     * caller's own loans, so one reader never learns anything about another reader's borrowing.
+     */
+    @Transactional(readOnly = true)
+    public ReadingHistoryResponse readingHistory(Long bookId, Long userId) {
+        find(bookId);
+        long timesBorrowed = loans.countByUserIdAndCopyBookId(userId, bookId);
+        if (timesBorrowed == 0) {
+            return ReadingHistoryResponse.never();
+        }
+        return loans.findFirstByUserIdAndCopyBookIdOrderByBorrowedAtDescIdDesc(userId, bookId)
+                .map(last -> new ReadingHistoryResponse(timesBorrowed, last.getBorrowedAt(), last.getReturnedAt()))
+                .orElseGet(ReadingHistoryResponse::never);
+    }
+
     @Transactional
     public void delete(Long id) {
         Book book = find(id);

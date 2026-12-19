@@ -60,6 +60,13 @@ public interface BorrowRecordRepository extends JpaRepository<BorrowRecord, Long
     @Query("select l.copy.book.id from BorrowRecord l where l.id = :id")
     Optional<Long> findBookId(@Param("id") Long id);
 
+    /** How many times this reader has borrowed this title, returned loans included. */
+    long countByUserIdAndCopyBookId(Long userId, Long bookId);
+
+    /** This reader's most recent loan of this title, if they have ever borrowed it. */
+    @EntityGraph(attributePaths = {"copy", "copy.book", "user"})
+    Optional<BorrowRecord> findFirstByUserIdAndCopyBookIdOrderByBorrowedAtDescIdDesc(Long userId, Long bookId);
+
     /** How many copies of this title are out on loan right now. */
     long countByCopyBookIdAndReturnedAtIsNull(Long bookId);
 

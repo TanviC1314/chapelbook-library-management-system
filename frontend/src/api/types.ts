@@ -69,6 +69,15 @@ export interface NextReturn {
   overdue: boolean
 }
 
+export interface ReadingHistory {
+  /** How many times the signed-in reader has borrowed this title, returned loans included. */
+  timesBorrowed: number
+  /** When they last borrowed it; null when they never have. */
+  lastBorrowedAt: string | null
+  /** When they returned that loan; null while it is still out, or when they never borrowed it. */
+  lastReturnedAt: string | null
+}
+
 export type ReservationStatus = 'PENDING' | 'READY' | 'FULFILLED' | 'CANCELLED' | 'EXPIRED'
 
 export interface Reservation {

@@ -1,5 +1,5 @@
 import { request } from './client'
-import type { Book, Category, Copy, CopyStatus, NextReturn, PageResponse, ShelfLocation } from './types'
+import type { Book, Category, Copy, CopyStatus, NextReturn, PageResponse, ReadingHistory, ShelfLocation } from './types'
 
 export type BookSort = 'TITLE' | 'AUTHOR' | 'YEAR' | 'NEWEST'
 
@@ -33,6 +33,7 @@ export const catalogueApi = {
   popularBooks: (limit = 5) => request<Book[]>('/books/popular', { query: { limit } }),
   shelfLocations: (bookId: number) => request<ShelfLocation[]>(`/books/${bookId}/shelf-locations`),
   nextReturn: (bookId: number) => request<NextReturn>(`/books/${bookId}/next-return`),
+  myReadingHistory: (bookId: number) => request<ReadingHistory>(`/books/${bookId}/my-history`),
   createBook: (input: BookInput) => request<Book>('/books', { method: 'POST', body: input }),
   updateBook: (id: number, input: BookInput) => request<Book>(`/books/${id}`, { method: 'PUT', body: input }),
   deleteBook: (id: number) => request<void>(`/books/${id}`, { method: 'DELETE' }),

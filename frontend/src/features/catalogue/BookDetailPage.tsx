@@ -14,6 +14,7 @@ import { ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { formatDate } from '../../lib/format'
 import { describeNextReturn } from '../../lib/nextReturn'
+import { describeReadingHistory } from '../../lib/readingHistory'
 import { describeShelfLocations } from '../../lib/shelfLocations'
 import { RelatedBooks } from './RelatedBooks'
 
@@ -59,6 +60,13 @@ export default function BookDetailPage() {
     enabled: Number.isFinite(bookId) && book.data?.availableCopies === 0 && (book.data?.totalCopies ?? 0) > 0,
   })
 
+  // Has this student had the title before? Their own loans only, so nothing of another reader's is shown.
+  const history = useQuery({
+    queryKey: ['book', bookId, 'my-history'],
+    queryFn: () => catalogueApi.myReadingHistory(bookId),
+    enabled: isStudent && Number.isFinite(bookId),
+  })
+
   const reserve = useMutation({
     mutationFn: () => reservationsApi.reserve(bookId),
     onSuccess: (reservation) => {
@@ -87,6 +95,7 @@ export default function BookDetailPage() {
   const canTakeNow = b.availableCopies > 0
   const shelfText = describeShelfLocations(shelf.data ?? [])
   const nextReturnText = describeNextReturn(nextReturn.data)
+  const historyText = describeReadingHistory(history.data)
 
   return (
     <>
@@ -129,6 +138,10 @@ export default function BookDetailPage() {
           )}
 
           {!canTakeNow && nextReturnText !== '' && <p className="mt-2 text-sm text-slate-600">{nextReturnText}</p>}
+
+          {isStudent && historyText !== '' && (
+            <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">{historyText}</p>
+          )}
 
           {isStudent && (
             <div className="mt-5">

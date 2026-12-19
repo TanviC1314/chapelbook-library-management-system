@@ -15,6 +15,7 @@ function renderDetail(role: Role, routes: Parameters<typeof mockApi>[0]) {
     'GET /users/me': json(makeUser(role)),
     'GET /books/10/shelf-locations': json([]),
     'GET /books/10/next-return': json({ dueAt: null, copiesOnLoan: 0, overdue: false }),
+    'GET /books/10/my-history': json({ timesBorrowed: 0, lastBorrowedAt: null, lastReturnedAt: null }),
     ...routes,
   })
   renderApp(
@@ -265,6 +266,57 @@ describe('BookDetailPage', () => {
     await screen.findByRole('button', { name: 'Reserve a copy' })
 
     expect(api.callsTo('GET', '/books/10/next-return')).toHaveLength(0)
+  })
+
+  it('reminds a student that they have read this title before', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook()),
+      'GET /books/10/my-history': json({
+        timesBorrowed: 1,
+        lastBorrowedAt: '2026-03-02T10:00:00Z',
+        lastReturnedAt: '2026-03-16T10:00:00Z',
+      }),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    expect(await screen.findByText(/You borrowed this before and returned it on/)).toBeInTheDocument()
+  })
+
+  it('counts repeat loans of the same title', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook()),
+      'GET /books/10/my-history': json({
+        timesBorrowed: 4,
+        lastBorrowedAt: '2026-03-02T10:00:00Z',
+        lastReturnedAt: '2026-03-16T10:00:00Z',
+      }),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    expect(await screen.findByText(/You have borrowed this 4 times, most recently returning it on/)).toBeInTheDocument()
+  })
+
+  it('says nothing about past reading when the student has never borrowed the title', async () => {
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook()),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    await screen.findByRole('button', { name: 'Reserve a copy' })
+
+    expect(screen.queryByText(/You borrowed this before/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/You have borrowed this/)).not.toBeInTheDocument()
+  })
+
+  it.each(['LIBRARIAN', 'ADMIN'] as const)('does not ask for a reading history for a %s', async (role) => {
+    const api = renderDetail(role, { 'GET /books/10': json(makeBook()) })
+
+    await screen.findByRole('heading', { name: 'Clean Code' })
+
+    expect(api.callsTo('GET', '/books/10/my-history')).toHaveLength(0)
   })
 
   it('shows a clear error when the book does not exist', async () => {

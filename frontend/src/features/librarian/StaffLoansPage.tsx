@@ -6,7 +6,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatusBadge } from '../../components/ui/StatusBadge'
-import { formatDate } from '../../lib/format'
+import { formatDate, formatMoney } from '../../lib/format'
 
 const PAGE_SIZE = 15
 
@@ -87,6 +87,12 @@ export default function StaffLoansPage() {
                     <p className="text-sm text-slate-600">
                       {loan.userName} · copy {loan.copyBarcode} · due {formatDate(loan.dueAt)}
                     </p>
+                    {loan.accruedFine != null && (
+                      <p className="text-sm text-red-700">
+                        Late fine so far {formatMoney(loan.accruedFine)}
+                        {loan.accruedFineCapped ? ' (at the per-loan cap)' : ''}, charged on return.
+                      </p>
+                    )}
                   </div>
                   <StatusBadge status={loan.status} />
                 </li>

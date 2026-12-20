@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tokenStore } from '../../auth/tokenStore'
 import { makeLoan } from '../../test/fixtures'
 import { json, makeToken, makeUser, mockApi, page, problem, renderApp } from '../../test/utils'
+import { formatMoney } from '../../lib/format'
 import StaffLoansPage from './StaffLoansPage'
 
 function renderPage(routes: Parameters<typeof mockApi>[0] = {}) {
@@ -19,11 +20,35 @@ function renderPage(routes: Parameters<typeof mockApi>[0] = {}) {
   return api
 }
 
+/** The app's own money formatting, escaped for use inside a regular expression, so any locale passes. */
+const money = (amount: number) => formatMoney(amount).replace(/\s+/g, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 describe('StaffLoansPage', () => {
   beforeEach(() => tokenStore.clear())
   afterEach(() => {
     tokenStore.clear()
     vi.unstubAllGlobals()
+  })
+
+  it('shows the fine an overdue loan has run up so far, and notes when it is capped', async () => {
+    renderPage({
+      'GET /loans': json(
+        page([
+          makeLoan({ id: 1, bookTitle: 'Clean Code', status: 'OVERDUE', accruedFine: 2.5, accruedFineCapped: false }),
+          makeLoan({ id: 2, bookTitle: 'Sapiens', status: 'OVERDUE', accruedFine: 10, accruedFineCapped: true }),
+        ]),
+      ),
+    })
+
+    expect(await screen.findByText(new RegExp(`Late fine so far ${money(2.5)}`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`Late fine so far ${money(10)} \\(at the per-loan cap\\)`))).toBeInTheDocument()
+  })
+
+  it('shows no fine line for a loan that is not overdue', async () => {
+    renderPage({ 'GET /loans': json(page([makeLoan({ id: 1, status: 'ACTIVE' })])) })
+
+    expect(await screen.findByText('Clean Code')).toBeInTheDocument()
+    expect(screen.queryByText(/Late fine so far/)).not.toBeInTheDocument()
   })
 
   it('shows active loans by default with book title, student, barcode and due date', async () => {

@@ -57,6 +57,8 @@ export function makeLoan(overrides: Partial<Loan> = {}): Loan {
     renewalsLeft: 2,
     status: 'ACTIVE',
     fineAmount: null,
+    accruedFine: null,
+    accruedFineCapped: null,
     ...overrides,
   }
 }

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tokenStore } from '../../auth/tokenStore'
 import { makeLoan } from '../../test/fixtures'
 import { json, makeToken, makeUser, mockApi, page, problem, renderApp } from '../../test/utils'
+import { formatMoney } from '../../lib/format'
 import MyBorrowingsPage from './MyBorrowingsPage'
 
 function renderPage(routes: Parameters<typeof mockApi>[0], route = '/student/borrowings') {
@@ -20,6 +21,9 @@ function renderPage(routes: Parameters<typeof mockApi>[0], route = '/student/bor
 }
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
+
+/** The app's own money formatting, as a regular expression, so the assertions hold in any locale. */
+const money = (amount: number) => new RegExp(formatMoney(amount).replace(/\s+/g, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
 describe('MyBorrowingsPage', () => {
   beforeEach(() => tokenStore.clear())
@@ -195,6 +199,43 @@ describe('MyBorrowingsPage', () => {
 
     expect(await screen.findByText('Clean Code')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Renew all eligible' })).not.toBeInTheDocument()
+  })
+
+  it('tells an overdue borrower what the delay has cost so far and that it is still growing', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ status: 'OVERDUE', dueAt: inDays(-4), accruedFine: 1, accruedFineCapped: false })])),
+    })
+
+    const notice = await screen.findByText(/late fine so far/i)
+    expect(notice).toHaveTextContent(money(1))
+    expect(notice).toHaveTextContent('grows for each further day')
+    expect(notice).toHaveTextContent('charged when you return the book')
+    expect(notice).toHaveClass('text-red-700')
+  })
+
+  it('stops promising growth once the accrued fine has reached the per-loan cap', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ status: 'OVERDUE', dueAt: inDays(-90), accruedFine: 10, accruedFineCapped: true })])),
+    })
+
+    const notice = await screen.findByText(/late fine so far/i)
+    expect(notice).toHaveTextContent(money(10))
+    expect(notice).toHaveTextContent('most one loan can be fined')
+    expect(notice).not.toHaveTextContent('grows for each further day')
+  })
+
+  it('falls back to the plain overdue warning when no accrued fine is given', async () => {
+    renderPage({ 'GET /loans/mine': json(page([makeLoan({ status: 'OVERDUE', dueAt: inDays(-3), accruedFine: null })])) })
+
+    expect(await screen.findByText(/A fine is charged for each day it is late/)).toBeInTheDocument()
+    expect(screen.queryByText(/late fine so far/i)).not.toBeInTheDocument()
+  })
+
+  it('shows no fine notice on a loan that is still on time', async () => {
+    renderPage({ 'GET /loans/mine': json(page([makeLoan({ dueAt: inDays(5) })])) })
+
+    expect(await screen.findByText('Clean Code')).toBeInTheDocument()
+    expect(screen.queryByText(/late fine so far/i)).not.toBeInTheDocument()
   })
 
   it('offers no calendar file for an overdue loan', async () => {

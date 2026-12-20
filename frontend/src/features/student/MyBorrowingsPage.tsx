@@ -21,6 +21,17 @@ function when(loan: Loan): string {
   return `Due ${formatDate(loan.dueAt)} (${describeDue(loan.dueAt)})`
 }
 
+/**
+ * What a late book is costing so far. The fine is only raised when the book comes back, so this says
+ * "so far" rather than presenting it as money already owed, and stops promising growth once it is capped.
+ */
+function lateFineNotice(loan: Loan): string {
+  const base = `Please return this book to the desk. The late fine so far is ${formatMoney(loan.accruedFine!)}`
+  return loan.accruedFineCapped
+    ? `${base}, which is the most one loan can be fined. It is charged when you return the book.`
+    : `${base}, and it grows for each further day. It is charged when you return the book.`
+}
+
 /** Red when overdue, amber when due within two days, plain otherwise. */
 function dueClass(loan: Loan): string {
   if (loan.status === 'OVERDUE') return 'font-medium text-red-700'
@@ -145,7 +156,11 @@ export default function MyBorrowingsPage() {
                       {loan.renewalCount > 0 ? ` · renewed ${loan.renewalCount} ${loan.renewalCount === 1 ? 'time' : 'times'}` : ''}
                     </p>
                     {loan.status === 'OVERDUE' && (
-                      <p className="mt-2 text-xs text-red-700">Please return this book to the desk. A fine is charged for each day it is late.</p>
+                      <p className="mt-2 text-xs text-red-700">
+                        {loan.accruedFine != null
+                          ? lateFineNotice(loan)
+                          : 'Please return this book to the desk. A fine is charged for each day it is late.'}
+                      </p>
                     )}
                   </div>
                   <div className="flex items-center gap-3">

@@ -109,6 +109,10 @@ export interface Loan {
   renewalsLeft: number | null
   status: LoanStatus
   fineAmount: number | null
+  /** What a still-overdue loan would be fined if the book came back now. Null unless the loan is out and late. */
+  accruedFine: number | null
+  /** True once accruedFine has reached the per-loan cap, so it will not grow any further. */
+  accruedFineCapped: boolean | null
 }
 
 export type FineStatus = 'UNPAID' | 'PAID' | 'WAIVED'

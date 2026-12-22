@@ -163,6 +163,13 @@ describe('CataloguePage', () => {
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
   })
 
+  it('shows the total result count above the grid', async () => {
+    api(json(page([makeBook(), makeBook({ id: 11, title: 'Sapiens' })], { totalElements: 48 })))
+    renderCatalogue()
+
+    expect(await screen.findByText('48 books found')).toBeInTheDocument()
+  })
+
   it('focuses the search input when the user presses /', async () => {
     const user = userEvent.setup()
     api(json(page([makeBook()])))

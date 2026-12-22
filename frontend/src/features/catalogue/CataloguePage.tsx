@@ -144,6 +144,9 @@ export default function CataloguePage() {
         </Card>
       ) : (
         <>
+          <p className="mb-3 text-sm text-slate-500" aria-live="polite">
+            {books.data.totalElements} {books.data.totalElements === 1 ? 'book' : 'books'} found
+          </p>
           <ul className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${books.isPlaceholderData ? 'opacity-60' : ''}`}>
             {books.data.content.map((book) => (
               <li key={book.id}>

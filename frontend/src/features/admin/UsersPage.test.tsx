@@ -52,6 +52,16 @@ describe('UsersPage', () => {
     expect(screen.getByText('Deactivated', { selector: 'span' })).toHaveClass('text-red-700')
   })
 
+  it('copies a user email to the clipboard', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Lena Librarian')
+
+    await user.click(screen.getByRole('button', { name: 'Copy email for Lena Librarian' }))
+
+    expect(await navigator.clipboard.readText()).toBe('lena@example.com')
+  })
+
   it('searches and filters through the server, and keeps the choices in the address', async () => {
     const api = renderPage()
     await screen.findByText('Lena Librarian')

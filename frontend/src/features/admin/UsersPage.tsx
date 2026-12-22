@@ -7,6 +7,7 @@ import { useCurrentUser } from '../../auth/AuthContext'
 import { roleLabel } from '../../auth/roles'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { CopyButton } from '../../components/ui/CopyButton'
 import { SelectField, TextField } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
@@ -118,9 +119,12 @@ export default function UsersPage() {
                           {user.fullName}
                           {user.id === me.id && <span className="ml-2 text-xs font-normal text-slate-400">(you)</span>}
                         </p>
-                        <p className="text-xs text-slate-500">
-                          {user.email}
-                          {user.studentNumber ? ` · ${user.studentNumber}` : ''}
+                        <p className="flex items-center gap-1 text-xs text-slate-500">
+                          <span>
+                            {user.email}
+                            {user.studentNumber ? ` · ${user.studentNumber}` : ''}
+                          </span>
+                          <CopyButton value={user.email} label={`Copy email for ${user.fullName}`} />
                         </p>
                       </td>
                       <td className="px-3 py-3">

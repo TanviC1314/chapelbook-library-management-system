@@ -162,4 +162,15 @@ describe('CataloguePage', () => {
     await screen.findByText('Clean Code')
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
   })
+
+  it('focuses the search input when the user presses /', async () => {
+    const user = userEvent.setup()
+    api(json(page([makeBook()])))
+    renderCatalogue()
+    await screen.findByText('Clean Code')
+
+    await user.keyboard('/')
+
+    expect(screen.getByLabelText('Search')).toHaveFocus()
+  })
 })

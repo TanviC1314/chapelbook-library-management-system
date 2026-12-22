@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { catalogueApi, type BookSort } from '../../api/catalogue'
 import { AvailabilityPill } from '../../components/ui/AvailabilityPill'
@@ -10,6 +10,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
+import { useFocusShortcut } from '../../lib/useFocusShortcut'
 
 const PAGE_SIZE = 12
 const SORTS: { value: BookSort; label: string }[] = [
@@ -34,6 +35,8 @@ export default function CataloguePage() {
 
   const [text, setText] = useState(q)
   const debouncedText = useDebouncedValue(text, 300)
+  const searchRef = useRef<HTMLInputElement>(null)
+  useFocusShortcut(searchRef, '/')
 
   function update(changes: Record<string, string | undefined>, resetPage = true) {
     const next = new URLSearchParams(params)
@@ -74,6 +77,7 @@ export default function CataloguePage() {
         <div className="grid gap-4 md:grid-cols-4">
           <div className="md:col-span-2">
             <TextField
+              ref={searchRef}
               id="search"
               label="Search"
               type="search"

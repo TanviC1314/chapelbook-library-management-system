@@ -79,3 +79,5 @@ Small follow-up features, one or two commits each.
 - [x] 2026-12-22 Copy-email button in the admin users table: reuses CopyButton alongside each email address (1 new test)
 - [x] 2026-12-22 Press / to focus the catalogue search: reuses useFocusShortcut hook so / jumps to the search field when no other input is focused (1 new test)
 - [x] 2026-12-22 Result count above the catalogue grid: "N books found" label with aria-live appears above results as soon as the query resolves (1 new test)
+- [x] 2026-12-24 Copy ISBN button on the book detail page: reuses CopyButton next to the ISBN field so the number is one click away (1 new test)
+- [x] 2026-12-24 Press / to focus search on the manage books page: same useFocusShortcut hook as the catalogue, now also wired to the librarian book search (1 new test)

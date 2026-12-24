@@ -9,6 +9,7 @@ import { useCurrentUser } from '../../auth/AuthContext'
 import { AvailabilityPill } from '../../components/ui/AvailabilityPill'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { CopyButton } from '../../components/ui/CopyButton'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
@@ -118,7 +119,17 @@ export default function BookDetailPage() {
             <Detail label="Category" value={b.category.name} />
             <Detail label="Published" value={b.publicationYear ? String(b.publicationYear) : null} />
             <Detail label="Publisher" value={b.publisher} />
-            <Detail label="ISBN" value={b.isbn} />
+            {b.isbn ? (
+              <div>
+                <dt className="text-slate-500">ISBN</dt>
+                <dd className="flex items-center gap-1 font-medium text-slate-900">
+                  {b.isbn}
+                  <CopyButton value={b.isbn} label={`Copy ISBN ${b.isbn}`} />
+                </dd>
+              </div>
+            ) : (
+              <Detail label="ISBN" value={null} />
+            )}
           </dl>
           {b.description && <p className="mt-4 text-sm leading-relaxed text-slate-700">{b.description}</p>}
         </Card>

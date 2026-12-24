@@ -319,6 +319,21 @@ describe('BookDetailPage', () => {
     expect(api.callsTo('GET', '/books/10/my-history')).toHaveLength(0)
   })
 
+  it('copies the ISBN to the clipboard when the copy button is clicked', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined), readText: vi.fn().mockResolvedValue('9780132350884') } })
+    renderDetail('STUDENT', {
+      'GET /books/10': json(makeBook()),
+      'GET /reservations/mine': json(page([])),
+      'GET /loans/mine': json(page([])),
+    })
+
+    await screen.findByRole('button', { name: 'Copy ISBN 9780132350884' })
+    await user.click(screen.getByRole('button', { name: 'Copy ISBN 9780132350884' }))
+
+    expect(await navigator.clipboard.readText()).toBe('9780132350884')
+  })
+
   it('shows a clear error when the book does not exist', async () => {
     renderDetail('STUDENT', {
       'GET /books/10': problem(404, 'Not found', 'Book not found.'),

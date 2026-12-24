@@ -158,6 +158,16 @@ describe('ManageBooksPage', () => {
     expect(await screen.findByText(/Withdraw its copies instead/, { selector: 'p' })).toBeInTheDocument()
   })
 
+  it('focuses the search field when the user presses /', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Clean Code')
+
+    await user.keyboard('/')
+
+    expect(screen.getByLabelText('Search')).toHaveFocus()
+  })
+
   it('shows an error with a retry', async () => {
     let calls = 0
     renderPage({ 'GET /books': () => (++calls === 1 ? problem(500, 'Server error', 'Something went wrong on our side.') : json(page([makeBook()]))) })

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { catalogueApi } from '../../api/catalogue'
 import { describeError } from '../../api/client'
@@ -13,6 +13,7 @@ import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { useToast } from '../../components/ui/Toast'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
+import { useFocusShortcut } from '../../lib/useFocusShortcut'
 import { BookFormModal } from './BookFormModal'
 import { CategoriesModal } from './CategoriesModal'
 
@@ -29,6 +30,8 @@ export default function ManageBooksPage() {
 
   const [text, setText] = useState(q)
   const debounced = useDebouncedValue(text, 300)
+  const searchRef = useRef<HTMLInputElement>(null)
+  useFocusShortcut(searchRef, '/')
   const [form, setForm] = useState<{ book?: Book } | null>(null)
   const [showCategories, setShowCategories] = useState(false)
   const [toDelete, setToDelete] = useState<Book | null>(null)
@@ -90,7 +93,7 @@ export default function ManageBooksPage() {
       <Card className="mb-6">
         <div className="grid gap-4 md:grid-cols-3">
           <div className="md:col-span-2">
-            <TextField id="search" label="Search" type="search" placeholder="Title, author or ISBN" value={text} onChange={(e) => setText(e.target.value)} />
+            <TextField ref={searchRef} id="search" label="Search" type="search" placeholder="Title, author or ISBN" value={text} onChange={(e) => setText(e.target.value)} />
           </div>
           <SelectField id="category" label="Category" value={categoryId ?? ''} onChange={(e) => update({ categoryId: e.target.value || undefined })}>
             <option value="">All categories</option>

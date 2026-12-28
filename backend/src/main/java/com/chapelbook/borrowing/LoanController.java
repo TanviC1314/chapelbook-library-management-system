@@ -58,6 +58,13 @@ public class LoanController {
         return borrowing.mine(caller.id(), activeOnly, pageable(page, size));
     }
 
+    /** Whether the student may take another book out now, and what is in the way if they may not. */
+    @GetMapping("/mine/allowance")
+    @PreAuthorize("hasRole('STUDENT')")
+    public BorrowingAllowanceResponse allowance(@AuthenticationPrincipal AuthenticatedUser caller) {
+        return borrowing.allowance(caller.id());
+    }
+
     /** Staff: every loan, or only active or overdue ones, optionally for one student. */
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")

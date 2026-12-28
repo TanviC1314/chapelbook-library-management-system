@@ -173,6 +173,19 @@ public class BorrowingService {
                 policy.finePerDay(), policy.maxFinePerLoan()));
     }
 
+    /**
+     * Whether this student may borrow another book right now. It asks the same three questions the desk asks
+     * when a book is issued, so a student can see the answer before walking to the desk. It deliberately does
+     * not consider any particular title: a student who already has that title out is told on the book's page.
+     */
+    @Transactional(readOnly = true)
+    public BorrowingAllowanceResponse allowance(long studentId) {
+        return BorrowingAllowanceResponse.of(loans.countByUserIdAndReturnedAtIsNull(studentId),
+                policy.maxLoansPerStudent(),
+                loans.existsByUserIdAndReturnedAtIsNullAndDueAtBefore(studentId, clock.instant()),
+                fines.sumAmountByUserAndStatus(studentId, FineStatus.UNPAID), policy.borrowingBlockedAbove());
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<LoanResponse> list(Long userId, LoanScope scope, Pageable pageable) {
         Instant now = clock.instant();

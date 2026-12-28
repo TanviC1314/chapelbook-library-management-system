@@ -1,5 +1,14 @@
 import { request } from './client'
-import type { Fine, FineBalance, FineStatus, Loan, PageResponse, Reservation, ReservationStatus } from './types'
+import type {
+  BorrowingAllowance,
+  Fine,
+  FineBalance,
+  FineStatus,
+  Loan,
+  PageResponse,
+  Reservation,
+  ReservationStatus,
+} from './types'
 
 export interface Paging {
   page?: number
@@ -23,6 +32,8 @@ export const loansApi = {
   mine: (filter: { activeOnly?: boolean } & Paging = {}) => request<PageResponse<Loan>>('/loans/mine', { query: { ...filter } }),
   list: (filter: { userId?: number; scope?: LoanScope } & Paging = {}) =>
     request<PageResponse<Loan>>('/loans', { query: { ...filter } }),
+  /** Students only: whether they may take another book out right now. */
+  allowance: () => request<BorrowingAllowance>('/loans/mine/allowance'),
 }
 
 export const finesApi = {

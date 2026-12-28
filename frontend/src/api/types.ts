@@ -129,6 +129,23 @@ export interface Fine {
   paidAt: string | null
 }
 
+/** Whether the signed-in student may take another book out, and what is in the way if they may not. */
+export interface BorrowingAllowance {
+  /** Books the student has out at the moment. */
+  onLoan: number
+  /** Books one student may have out at once. */
+  maxLoans: number
+  /** Free slots under that limit, never negative. */
+  remaining: number
+  atLoanLimit: boolean
+  hasOverdueBook: boolean
+  unpaidFines: number
+  finesBlockedAbove: number
+  blockedByFines: boolean
+  /** True when none of the three rules stands in the way. */
+  canBorrow: boolean
+}
+
 export interface FineBalance {
   unpaid: number
   borrowingBlockedAbove: number

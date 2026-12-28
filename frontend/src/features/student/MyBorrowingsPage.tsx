@@ -13,6 +13,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useToast } from '../../components/ui/Toast'
 import { downloadDueDate } from '../../lib/calendar'
 import { count, describeDue, formatDate, formatMoney, isDueSoon } from '../../lib/format'
+import { AllowanceNotice } from './AllowanceNotice'
 
 const PAGE_SIZE = 10
 
@@ -58,6 +59,7 @@ export default function MyBorrowingsPage() {
     onSuccess: (loan) => {
       toast.success(`Renewed. The new due date is ${formatDate(loan.dueAt)}.`)
       void queryClient.invalidateQueries({ queryKey: ['my-loans'] })
+      void queryClient.invalidateQueries({ queryKey: ['my-allowance'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     },
     onError: (error) => toast.error(describeError(error)),
@@ -82,6 +84,7 @@ export default function MyBorrowingsPage() {
         toast.error('No books could be renewed.')
       }
       void queryClient.invalidateQueries({ queryKey: ['my-loans'] })
+      void queryClient.invalidateQueries({ queryKey: ['my-allowance'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     } finally {
       setRenewingAll(false)
@@ -95,6 +98,8 @@ export default function MyBorrowingsPage() {
   return (
     <>
       <PageHeader title="My borrowings" subtitle="Books you have out, and everything you have borrowed before." />
+
+      <AllowanceNotice />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div role="tablist" aria-label="Which borrowings to show" className="inline-flex rounded-lg bg-slate-200 p-1 text-sm">

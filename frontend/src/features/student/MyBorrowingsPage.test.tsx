@@ -3,14 +3,18 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tokenStore } from '../../auth/tokenStore'
-import { makeLoan } from '../../test/fixtures'
+import { makeAllowance, makeLoan } from '../../test/fixtures'
 import { json, makeToken, makeUser, mockApi, page, problem, renderApp } from '../../test/utils'
 import { formatMoney } from '../../lib/format'
 import MyBorrowingsPage from './MyBorrowingsPage'
 
 function renderPage(routes: Parameters<typeof mockApi>[0], route = '/student/borrowings') {
   tokenStore.set(makeToken())
-  const api = mockApi({ 'GET /users/me': json(makeUser('STUDENT')), ...routes })
+  const api = mockApi({
+    'GET /users/me': json(makeUser('STUDENT')),
+    'GET /loans/mine/allowance': json(makeAllowance()),
+    ...routes,
+  })
   renderApp(
     <Routes>
       <Route path="/student/borrowings" element={<MyBorrowingsPage />} />
@@ -21,6 +25,15 @@ function renderPage(routes: Parameters<typeof mockApi>[0], route = '/student/bor
 }
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
+
+/** The URL of the loans *list* call. The allowance endpoint shares its prefix, so the path is matched exactly. */
+function listCall(api: ReturnType<typeof mockApi>): URL {
+  const call = api.fetchMock.mock.calls.find(
+    (c) => new URL(String(c[0]), 'http://localhost').pathname === '/api/v1/loans/mine',
+  )
+  if (!call) throw new Error('the page never asked for the loans list')
+  return new URL(String(call[0]), 'http://localhost')
+}
 
 /** The app's own money formatting, as a regular expression, so the assertions hold in any locale. */
 const money = (amount: number) => new RegExp(formatMoney(amount).replace(/\s+/g, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
@@ -38,7 +51,7 @@ describe('MyBorrowingsPage', () => {
     expect(await screen.findByText('Clean Code')).toBeInTheDocument()
     expect(screen.getByText(/due in 5 days/)).toBeInTheDocument()
     expect(screen.getByText('On loan')).toBeInTheDocument()
-    expect(new URL(String(api.fetchMock.mock.calls.find((c) => String(c[0]).includes('/loans/mine'))![0]), 'http://x').searchParams.get('activeOnly')).toBe('true')
+    expect(listCall(api).searchParams.get('activeOnly')).toBe('true')
   })
 
   it('shows a book due within two days in amber, and one with more time in the normal colour', async () => {
@@ -259,5 +272,91 @@ describe('MyBorrowingsPage', () => {
     const btn = await screen.findByRole('button', { name: 'Renew Clean Code' })
     expect(btn).toBeDisabled()
     expect(btn).toHaveTextContent('Renew')
+  })
+})
+
+describe('MyBorrowingsPage borrowing allowance', () => {
+  beforeEach(() => tokenStore.clear())
+  afterEach(() => {
+    tokenStore.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it('says how many books are out and how many more may be taken', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ dueAt: inDays(5) })])),
+      'GET /loans/mine/allowance': json(makeAllowance({ onLoan: 2 })),
+    })
+
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent('You have 2 books on loan, out of 5.')
+    expect(notice).not.toHaveTextContent('cannot borrow')
+    expect(notice).toHaveClass('text-slate-700')
+  })
+
+  it('counts a single book in the singular', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ dueAt: inDays(5) })])),
+      'GET /loans/mine/allowance': json(makeAllowance({ onLoan: 1 })),
+    })
+
+    expect(await screen.findByRole('status')).toHaveTextContent('You have 1 book on loan, out of 5.')
+  })
+
+  it('warns in amber when the loan limit is reached, and says a book has to go back', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ dueAt: inDays(5) })])),
+      'GET /loans/mine/allowance': json(makeAllowance({ onLoan: 5 })),
+    })
+
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent('You cannot borrow another book right now')
+    expect(notice).toHaveTextContent(/a book has to go back/)
+    expect(notice).toHaveClass('text-amber-800')
+  })
+
+  it('names an overdue book as the reason even when slots are free', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ status: 'OVERDUE', dueAt: inDays(-3) })])),
+      'GET /loans/mine/allowance': json(makeAllowance({ onLoan: 1, hasOverdueBook: true })),
+    })
+
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent('You have 1 book on loan, out of 5.')
+    expect(notice).toHaveTextContent(/an overdue book has to be returned first/)
+  })
+
+  it('names unpaid fines with the amount owed and the limit', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ dueAt: inDays(5) })])),
+      'GET /loans/mine/allowance': json(makeAllowance({ unpaidFines: 7.5 })),
+    })
+
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent(money(7.5))
+    expect(notice).toHaveTextContent(money(5))
+    expect(notice).toHaveTextContent(/paid at the desk/)
+  })
+
+  it('names every rule in the way, not just the first', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ status: 'OVERDUE', dueAt: inDays(-3) })])),
+      'GET /loans/mine/allowance': json(makeAllowance({ onLoan: 5, hasOverdueBook: true, unpaidFines: 9 })),
+    })
+
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent(/reached the limit/)
+    expect(notice).toHaveTextContent(/an overdue book has to be returned first/)
+    expect(notice).toHaveTextContent(/unpaid fines/)
+  })
+
+  it('shows nothing rather than an error when the verdict cannot be fetched', async () => {
+    renderPage({
+      'GET /loans/mine': json(page([makeLoan({ dueAt: inDays(5) })])),
+      'GET /loans/mine/allowance': problem(500, 'Server error', 'Something broke'),
+    })
+
+    expect(await screen.findByText('Clean Code')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
   })
 })

@@ -1,4 +1,4 @@
-import type { Book, Category, Copy, Fine, Loan, Reservation, Seat, SeatBooking } from '../api/types'
+import type { Book, BorrowingAllowance, Category, Copy, Fine, Loan, Reservation, Seat, SeatBooking } from '../api/types'
 
 /** Realistic API objects with sensible defaults; each test overrides only what it is about. */
 
@@ -59,6 +59,32 @@ export function makeLoan(overrides: Partial<Loan> = {}): Loan {
     fineAmount: null,
     accruedFine: null,
     accruedFineCapped: null,
+    ...overrides,
+  }
+}
+
+/**
+ * A student who may borrow: nothing out, no overdue book and no fines. The derived fields follow from the
+ * ones a test sets, the way the server derives them, so a test only has to say `{ onLoan: 5 }`.
+ */
+export function makeAllowance(overrides: Partial<BorrowingAllowance> = {}): BorrowingAllowance {
+  const onLoan = overrides.onLoan ?? 0
+  const maxLoans = overrides.maxLoans ?? 5
+  const unpaidFines = overrides.unpaidFines ?? 0
+  const finesBlockedAbove = overrides.finesBlockedAbove ?? 5
+  const hasOverdueBook = overrides.hasOverdueBook ?? false
+  const atLoanLimit = onLoan >= maxLoans
+  const blockedByFines = unpaidFines > finesBlockedAbove
+  return {
+    onLoan,
+    maxLoans,
+    remaining: Math.max(0, maxLoans - onLoan),
+    atLoanLimit,
+    hasOverdueBook,
+    unpaidFines,
+    finesBlockedAbove,
+    blockedByFines,
+    canBorrow: !atLoanLimit && !hasOverdueBook && !blockedByFines,
     ...overrides,
   }
 }

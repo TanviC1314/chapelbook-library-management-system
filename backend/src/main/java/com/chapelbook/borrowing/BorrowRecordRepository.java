@@ -37,6 +37,14 @@ public interface BorrowRecordRepository extends JpaRepository<BorrowRecord, Long
     @EntityGraph(attributePaths = {"copy", "copy.book", "user"})
     Optional<BorrowRecord> findByCopyIdAndReturnedAtIsNull(Long copyId);
 
+    /** One student's open loans that are past their due date. */
+    @EntityGraph(attributePaths = {"copy", "copy.book", "user"})
+    @Query("""
+            select b from BorrowRecord b
+            where b.user.id = :userId and b.returnedAt is null and b.dueAt < :now
+            """)
+    Page<BorrowRecord> findOverdueByUserId(@Param("userId") Long userId, @Param("now") Instant now, Pageable pageable);
+
     /** Open loans past their due date, oldest first: the librarian's overdue list. */
     @EntityGraph(attributePaths = {"copy", "copy.book", "user"})
     @Query("""

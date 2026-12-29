@@ -234,6 +234,20 @@ class LoanQueryIntegrationTest {
     }
 
     @Test
+    void filteringOneStudentsLoansByOverdueLeavesOutTheOnesStillInTime() throws Exception {
+        BorrowRecord late = loan(book(), student, -48);
+        BorrowRecord inTime = loan(book(), student, 48);
+        loan(book(), otherStudent, -72);
+
+        mvc.perform(get("/api/v1/loans").param("userId", student.getId().toString()).param("scope", "OVERDUE")
+                        .header("Authorization", librarian))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(late.getId()))
+                .andExpect(jsonPath("$.content[?(@.id==" + inTime.getId() + ")]").doesNotExist());
+    }
+
+    @Test
     void studentsCannotListEveryonesLoans() throws Exception {
         mvc.perform(get("/api/v1/loans").header("Authorization", studentToken)).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/loans/mine").header("Authorization", librarian)).andExpect(status().isForbidden());

@@ -189,8 +189,11 @@ public class BorrowingService {
     @Transactional(readOnly = true)
     public PageResponse<LoanResponse> list(Long userId, LoanScope scope, Pageable pageable) {
         Instant now = clock.instant();
-        var page = userId != null ? (scope == LoanScope.ALL ? loans.findByUserId(userId, pageable)
-                        : loans.findByUserIdAndReturnedAtIsNull(userId, pageable))
+        var page = userId != null ? switch (scope) {
+                    case ALL -> loans.findByUserId(userId, pageable);
+                    case ACTIVE -> loans.findByUserIdAndReturnedAtIsNull(userId, pageable);
+                    case OVERDUE -> loans.findOverdueByUserId(userId, now, pageable);
+                }
                 : switch (scope) {
                     case ALL -> loans.findAll(pageable);
                     case ACTIVE -> loans.findByReturnedAtIsNull(pageable);

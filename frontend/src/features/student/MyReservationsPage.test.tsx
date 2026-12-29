@@ -103,6 +103,26 @@ describe('MyReservationsPage', () => {
     expect(await screen.findByText('This reservation is already cancelled.')).toBeInTheDocument()
   })
 
+  it('filters to active reservations when the toggle is on', async () => {
+    const user = userEvent.setup()
+    renderPage({
+      'GET /reservations/mine': json(
+        page([
+          makeReservation({ id: 1, bookTitle: 'Active book', status: 'PENDING' }),
+          makeReservation({ id: 2, bookTitle: 'Done book', status: 'FULFILLED', queuePosition: null }),
+        ]),
+      ),
+    })
+
+    await screen.findByText('Active book')
+    expect(screen.getByText('Done book')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('checkbox', { name: 'Active only' }))
+
+    expect(screen.getByText('Active book')).toBeInTheDocument()
+    expect(screen.queryByText('Done book')).not.toBeInTheDocument()
+  })
+
   it('shows a copy-barcode button on a READY reservation', async () => {
     const user = userEvent.setup()
     vi.stubGlobal('navigator', {

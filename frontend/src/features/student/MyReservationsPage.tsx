@@ -35,6 +35,7 @@ function detail(r: Reservation): string {
 export default function MyReservationsPage() {
   const [params, setParams] = useSearchParams()
   const page = Math.max(Number(params.get('page') ?? 0) || 0, 0)
+  const [activeOnly, setActiveOnly] = useState(false)
   const toast = useToast()
   const queryClient = useQueryClient()
   const [toCancel, setToCancel] = useState<Reservation | null>(null)
@@ -43,6 +44,10 @@ export default function MyReservationsPage() {
     queryKey: ['my-reservations', { page }],
     queryFn: () => reservationsApi.mine({ page, size: PAGE_SIZE }),
   })
+
+  const displayedItems = activeOnly
+    ? (reservations.data?.content ?? []).filter((r) => r.status === 'PENDING' || r.status === 'READY')
+    : (reservations.data?.content ?? [])
 
   const cancel = useMutation({
     mutationFn: (id: number) => reservationsApi.cancel(id),
@@ -63,7 +68,23 @@ export default function MyReservationsPage() {
   return (
     <>
       <PageHeader title="My reservations" subtitle="Books you have reserved or are waiting for." />
-      <Card className="p-0 [&>div]:p-0">
+      <Card
+        className="p-0 [&>div]:p-0"
+        action={
+          reservations.isSuccess && reservations.data.content.length > 0 ? (
+            <label className="flex items-center gap-2 text-sm text-slate-600">
+              <input
+                type="checkbox"
+                checked={activeOnly}
+                onChange={(e) => setActiveOnly(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-brand-700 focus:ring-brand-600"
+              />
+              Active only
+            </label>
+          ) : undefined
+        }
+        title="Reservations"
+      >
         {reservations.isPending ? (
           <div className="space-y-3 p-5" aria-busy="true" aria-label="Loading reservations">
             <Skeleton className="h-16" />
@@ -81,10 +102,12 @@ export default function MyReservationsPage() {
               </Link>
             }
           />
+        ) : displayedItems.length === 0 ? (
+          <EmptyState title="No active reservations" message="You have no reservations waiting in the queue or ready to collect." />
         ) : (
           <>
             <ul className="divide-y divide-slate-100">
-              {reservations.data.content.map((r) => (
+              {displayedItems.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
                   <div className="min-w-0">
                     <Link to={`/catalogue/${r.bookId}`} className="font-medium text-slate-900 hover:text-brand-700 hover:underline">

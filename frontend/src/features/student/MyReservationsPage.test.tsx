@@ -103,6 +103,23 @@ describe('MyReservationsPage', () => {
     expect(await screen.findByText('This reservation is already cancelled.')).toBeInTheDocument()
   })
 
+  it('shows a copy-barcode button on a READY reservation', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined), readText: vi.fn().mockResolvedValue('CB-7') },
+    })
+    renderPage({
+      'GET /reservations/mine': json(
+        page([makeReservation({ id: 1, bookTitle: 'Held book', status: 'READY', readyUntil: '2030-03-04T09:00:00Z', copyBarcode: 'CB-7', queuePosition: null })]),
+      ),
+    })
+
+    await screen.findByRole('button', { name: 'Copy barcode CB-7' })
+    await user.click(screen.getByRole('button', { name: 'Copy barcode CB-7' }))
+
+    expect(await navigator.clipboard.readText()).toBe('CB-7')
+  })
+
   it('has a helpful empty state', async () => {
     renderPage({ 'GET /reservations/mine': json(page([])) })
 

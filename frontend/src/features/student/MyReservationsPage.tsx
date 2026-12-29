@@ -7,6 +7,7 @@ import type { Reservation } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { CopyButton } from '../../components/ui/CopyButton'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
@@ -89,7 +90,16 @@ export default function MyReservationsPage() {
                     <Link to={`/catalogue/${r.bookId}`} className="font-medium text-slate-900 hover:text-brand-700 hover:underline">
                       {r.bookTitle}
                     </Link>
-                    <p className="mt-1 text-sm text-slate-600">{detail(r)}</p>
+                    {r.status === 'READY' && r.copyBarcode ? (
+                      <p className="mt-1 flex flex-wrap items-center gap-1 text-sm text-slate-600">
+                        <span>
+                          A copy ({r.copyBarcode}) is held for you until {formatDate(r.readyUntil!)}. Collect it from the desk.
+                        </span>
+                        <CopyButton value={r.copyBarcode} label={`Copy barcode ${r.copyBarcode}`} />
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-sm text-slate-600">{detail(r)}</p>
+                    )}
                     <p className="mt-1 text-xs text-slate-400">Reserved on {formatDate(r.reservedAt)}</p>
                   </div>
                   <div className="flex items-center gap-3">

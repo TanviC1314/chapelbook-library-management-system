@@ -23,6 +23,9 @@ function renderPage(routes: Parameters<typeof mockApi>[0] = {}) {
 /** The app's own money formatting, escaped for use inside a regular expression, so any locale passes. */
 const money = (amount: number) => formatMoney(amount).replace(/\s+/g, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+const lastQuery = (api: ReturnType<typeof mockApi>) =>
+  new URL(String(api.fetchMock.mock.calls.at(-1)![0]), 'http://x').searchParams
+
 describe('StaffLoansPage', () => {
   beforeEach(() => tokenStore.clear())
   afterEach(() => {
@@ -101,6 +104,41 @@ describe('StaffLoansPage', () => {
     })
 
     expect(await screen.findByText('Overdue')).toBeInTheDocument()
+  })
+
+  it('searches loans after a pause in typing, from page one', async () => {
+    const api = renderPage({ 'GET /loans': json(page([makeLoan({ bookTitle: 'Clean Code' })])) })
+    await screen.findByText('Clean Code')
+
+    await userEvent.type(screen.getByLabelText('Search'), 'ann')
+
+    await vi.waitFor(() => expect(lastQuery(api).get('search')).toBe('ann'))
+    expect(lastQuery(api).get('page')).toBe('0')
+    expect(lastQuery(api).get('scope')).toBe('ACTIVE')
+  })
+
+  it('keeps the search when the "Overdue only" chip is clicked', async () => {
+    const api = renderPage({ 'GET /loans': json(page([makeLoan({ bookTitle: 'Clean Code' })])) })
+    await screen.findByText('Clean Code')
+
+    await userEvent.type(screen.getByLabelText('Search'), 'CB-01')
+    await vi.waitFor(() => expect(lastQuery(api).get('search')).toBe('CB-01'))
+
+    await userEvent.click(screen.getByTestId('overdue-chip'))
+
+    await vi.waitFor(() => {
+      expect(lastQuery(api).get('scope')).toBe('OVERDUE')
+      expect(lastQuery(api).get('search')).toBe('CB-01')
+    })
+  })
+
+  it('shows a search-specific empty state when no loan matches', async () => {
+    renderPage({ 'GET /loans': json(page([])) })
+    await screen.findByText('No active loans')
+
+    await userEvent.type(screen.getByLabelText('Search'), 'nobody')
+
+    expect(await screen.findByText('No loans match this search')).toBeInTheDocument()
   })
 
   it('has empty and error states', async () => {

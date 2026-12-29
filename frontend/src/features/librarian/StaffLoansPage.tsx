@@ -1,12 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { loansApi } from '../../api/circulation'
 import { Card } from '../../components/ui/Card'
+import { TextField } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { formatDate, formatMoney } from '../../lib/format'
+import { useDebouncedValue } from '../../lib/useDebouncedValue'
 
 const PAGE_SIZE = 15
 
@@ -15,25 +18,56 @@ export default function StaffLoansPage() {
   const [params, setParams] = useSearchParams()
   const overdueOnly = params.get('overdueOnly') === 'true'
   const page = Math.max(Number(params.get('page') ?? 0) || 0, 0)
+  const search = params.get('q') ?? ''
 
-  function setFilter(next: { overdueOnly?: boolean; page?: number }) {
+  const [searchText, setSearchText] = useState(search)
+  const debouncedSearch = useDebouncedValue(searchText, 300)
+
+  function setFilter(next: { overdueOnly?: boolean; page?: number; q?: string }) {
     const p = new URLSearchParams()
     const willBeOverdue = next.overdueOnly ?? overdueOnly
     if (willBeOverdue) p.set('overdueOnly', 'true')
+    const term = (next.q ?? search).trim()
+    if (term) p.set('q', term)
     const nextPage = next.page ?? 0
     if (nextPage > 0) p.set('page', String(nextPage))
     setParams(p, { replace: true })
   }
 
+  // Write the typed search into the address once the person pauses typing, back on page one.
+  useEffect(() => {
+    const trimmed = debouncedSearch.trim()
+    if (trimmed !== search) setFilter({ q: trimmed })
+    // setFilter() is recreated every render; only a change in the debounced text should trigger this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch])
+
   const loans = useQuery({
-    queryKey: ['staff-loans', { overdueOnly, page }],
-    queryFn: () => loansApi.list({ scope: overdueOnly ? 'OVERDUE' : 'ACTIVE', page, size: PAGE_SIZE }),
+    queryKey: ['staff-loans', { overdueOnly, search, page }],
+    queryFn: () =>
+      loansApi.list({ scope: overdueOnly ? 'OVERDUE' : 'ACTIVE', search: search || undefined, page, size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   })
 
   return (
     <>
-      <PageHeader title="Current loans" subtitle="Books out on loan — filter to overdue to chase up missing copies." />
+      <PageHeader
+        title="Current loans"
+        subtitle="Books out on loan — search for a student, a title or a barcode, or filter to overdue to chase up missing copies."
+      />
+
+      <Card className="mb-4">
+        <div className="max-w-sm">
+          <TextField
+            id="loan-search"
+            label="Search"
+            type="search"
+            placeholder="Student, title or barcode"
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+          />
+        </div>
+      </Card>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button
@@ -74,8 +108,22 @@ export default function StaffLoansPage() {
           <ErrorState error={loans.error} onRetry={() => loans.refetch()} />
         ) : loans.data.content.length === 0 ? (
           <EmptyState
-            title={overdueOnly ? 'No overdue loans' : 'No active loans'}
-            message={overdueOnly ? 'Nothing is overdue right now.' : 'No books are currently out on loan.'}
+            title={
+              search
+                ? overdueOnly
+                  ? 'No overdue loans match this search'
+                  : 'No loans match this search'
+                : overdueOnly
+                  ? 'No overdue loans'
+                  : 'No active loans'
+            }
+            message={
+              search
+                ? 'Check the spelling, or clear the search.'
+                : overdueOnly
+                  ? 'Nothing is overdue right now.'
+                  : 'No books are currently out on loan.'
+            }
           />
         ) : (
           <>

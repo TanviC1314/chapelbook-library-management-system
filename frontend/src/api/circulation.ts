@@ -30,7 +30,8 @@ export const loansApi = {
   returnCopy: (copyBarcode: string) => request<Loan>('/loans/return', { method: 'POST', body: { copyBarcode } }),
   renew: (id: number) => request<Loan>(`/loans/${id}/renew`, { method: 'POST' }),
   mine: (filter: { activeOnly?: boolean } & Paging = {}) => request<PageResponse<Loan>>('/loans/mine', { query: { ...filter } }),
-  list: (filter: { userId?: number; scope?: LoanScope } & Paging = {}) =>
+  /** Staff only. `search` matches the student's name, the book's title or the copy barcode. */
+  list: (filter: { userId?: number; scope?: LoanScope; search?: string } & Paging = {}) =>
     request<PageResponse<Loan>>('/loans', { query: { ...filter } }),
   /** Students only: whether they may take another book out right now. */
   allowance: () => request<BorrowingAllowance>('/loans/mine/allowance'),

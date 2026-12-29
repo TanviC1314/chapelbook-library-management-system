@@ -186,10 +186,20 @@ public class BorrowingService {
                 fines.sumAmountByUserAndStatus(studentId, FineStatus.UNPAID), policy.borrowingBlockedAbove());
     }
 
+    /**
+     * The staff loan listing. A {@code search} term matches the student's name, the book's title or the
+     * copy barcode and, like the fines listing, replaces the {@code userId} filter when both are given.
+     */
     @Transactional(readOnly = true)
-    public PageResponse<LoanResponse> list(Long userId, LoanScope scope, Pageable pageable) {
+    public PageResponse<LoanResponse> list(Long userId, LoanScope scope, String search, Pageable pageable) {
         Instant now = clock.instant();
-        var page = userId != null ? switch (scope) {
+        String term = search == null || search.isBlank() ? null : search.trim();
+        var page = term != null ? switch (scope) {
+                    case ALL -> loans.search(term, pageable);
+                    case ACTIVE -> loans.searchActive(term, pageable);
+                    case OVERDUE -> loans.searchOverdue(term, now, pageable);
+                }
+                : userId != null ? switch (scope) {
                     case ALL -> loans.findByUserId(userId, pageable);
                     case ACTIVE -> loans.findByUserIdAndReturnedAtIsNull(userId, pageable);
                     case OVERDUE -> loans.findOverdueByUserId(userId, now, pageable);

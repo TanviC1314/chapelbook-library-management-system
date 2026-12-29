@@ -56,6 +56,41 @@ public interface BorrowRecordRepository extends JpaRepository<BorrowRecord, Long
 
     long countByReturnedAtIsNull();
 
+    /**
+     * Staff search over the student's name, the book's title and the copy barcode, case-insensitive and
+     * matching anywhere in the value, across every loan whether it has been returned or not.
+     */
+    @EntityGraph(attributePaths = {"copy", "copy.book", "user"})
+    @Query("""
+            select b from BorrowRecord b
+            where lower(b.user.fullName) like lower(concat('%', :search, '%'))
+               or lower(b.copy.book.title) like lower(concat('%', :search, '%'))
+               or lower(b.copy.barcode) like lower(concat('%', :search, '%'))
+            """)
+    Page<BorrowRecord> search(@Param("search") String search, Pageable pageable);
+
+    /** The same search, narrowed to loans that have not been returned. */
+    @EntityGraph(attributePaths = {"copy", "copy.book", "user"})
+    @Query("""
+            select b from BorrowRecord b
+            where b.returnedAt is null
+              and (lower(b.user.fullName) like lower(concat('%', :search, '%'))
+                or lower(b.copy.book.title) like lower(concat('%', :search, '%'))
+                or lower(b.copy.barcode) like lower(concat('%', :search, '%')))
+            """)
+    Page<BorrowRecord> searchActive(@Param("search") String search, Pageable pageable);
+
+    /** The same search, narrowed to loans that are still out and past their due date. */
+    @EntityGraph(attributePaths = {"copy", "copy.book", "user"})
+    @Query("""
+            select b from BorrowRecord b
+            where b.returnedAt is null and b.dueAt < :now
+              and (lower(b.user.fullName) like lower(concat('%', :search, '%'))
+                or lower(b.copy.book.title) like lower(concat('%', :search, '%'))
+                or lower(b.copy.barcode) like lower(concat('%', :search, '%')))
+            """)
+    Page<BorrowRecord> searchOverdue(@Param("search") String search, @Param("now") Instant now, Pageable pageable);
+
     /** Does the student currently have any copy of this title out on loan? */
     boolean existsByUserIdAndCopyBookIdAndReturnedAtIsNull(Long userId, Long bookId);
 

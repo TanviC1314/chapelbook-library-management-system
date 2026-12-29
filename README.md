@@ -180,7 +180,7 @@ it, call `POST /api/v1/auth/login`, copy the `accessToken`, press **Authorize** 
 | `POST /api/v1/loans` (lend a copy by barcode), `POST /api/v1/loans/return` | librarian, admin |
 | `GET /api/v1/loans/mine`, `GET`, `POST /api/v1/loans/{id}`, `/{id}/renew` | student (own); staff for any |
 | `GET /api/v1/loans/mine/allowance` (may I borrow another book?) | student |
-| `GET /api/v1/loans` (scope `ALL`/`ACTIVE`/`OVERDUE`, `userId`) | librarian, admin |
+| `GET /api/v1/loans` (scope `ALL`/`ACTIVE`/`OVERDUE`, `userId`, `search` by student, title or barcode) | librarian, admin |
 | `GET /api/v1/fines/mine`, `/mine/balance` | student |
 | `GET /api/v1/fines`, `GET /api/v1/fines/balance`, `POST /api/v1/fines/{id}/pay` | librarian, admin |
 | `POST /api/v1/fines/{id}/waive` | admin |

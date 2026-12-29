@@ -22,6 +22,7 @@ import com.chapelbook.support.PostgresTestContainerConfig;
 import com.chapelbook.support.TestAuth;
 import com.chapelbook.user.Role;
 import com.chapelbook.user.User;
+import com.chapelbook.user.UserRepository;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -34,6 +35,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +64,10 @@ class LoanQueryIntegrationTest {
     private FineRepository fines;
     @Autowired
     private ReservationService reservationService;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private PasswordEncoder encoder;
 
     private Category category;
     private User student;
@@ -88,6 +94,25 @@ class LoanQueryIntegrationTest {
 
     private BorrowRecord loan(Book book, User to, long dueInHours) {
         BookCopy copy = copies.saveAndFlush(new BookCopy(book, "LQ-" + SEQ.incrementAndGet() + "-" + System.nanoTime(), null));
+        copy.setStatus(CopyStatus.ON_LOAN);
+        copies.saveAndFlush(copy);
+        Instant due = Instant.now().plus(dueInHours, ChronoUnit.HOURS);
+        return loans.saveAndFlush(new BorrowRecord(copy, to, librarianUser, null, due.minus(14, ChronoUnit.DAYS), due));
+    }
+
+    /** A student with a name of our choosing, so a search can look for it. */
+    private User named(String fullName) {
+        int n = SEQ.incrementAndGet();
+        return users.saveAndFlush(new User("named-" + System.nanoTime() + "-" + n + "@example.com",
+                encoder.encode("password-123"), fullName, Role.STUDENT, "T-" + System.nanoTime() + "-" + n));
+    }
+
+    private Book titled(String title) {
+        return books.saveAndFlush(new Book(title, "Author", category));
+    }
+
+    private BorrowRecord loanOfCopy(Book book, User to, String barcode, long dueInHours) {
+        BookCopy copy = copies.saveAndFlush(new BookCopy(book, barcode, null));
         copy.setStatus(CopyStatus.ON_LOAN);
         copies.saveAndFlush(copy);
         Instant due = Instant.now().plus(dueInHours, ChronoUnit.HOURS);
@@ -245,6 +270,84 @@ class LoanQueryIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(late.getId()))
                 .andExpect(jsonPath("$.content[?(@.id==" + inTime.getId() + ")]").doesNotExist());
+    }
+
+    @Test
+    void staffSearchLoansByStudentNameCaseInsensitively() throws Exception {
+        String tag = "Qx" + SEQ.incrementAndGet();
+        User rosa = named("Rosa Quill " + tag);
+        BorrowRecord hers = loan(book(), rosa, 48);
+        BorrowRecord someoneElses = loan(book(), student, 48);
+
+        mvc.perform(get("/api/v1/loans").param("search", "rosa quill " + tag).header("Authorization", librarian))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(hers.getId()))
+                .andExpect(jsonPath("$.content[?(@.id==" + someoneElses.getId() + ")]").doesNotExist());
+        mvc.perform(get("/api/v1/loans").param("search", "QUILL " + tag).header("Authorization", librarian))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void staffSearchLoansByBookTitleAndByCopyBarcode() throws Exception {
+        String tag = "Zz" + SEQ.incrementAndGet() + "-" + System.nanoTime();
+        Book wanted = titled("The Tin Whistle " + tag);
+        BorrowRecord byTitle = loanOfCopy(wanted, student, "BC-TITLE-" + tag, 48);
+        BorrowRecord byBarcode = loanOfCopy(book(), otherStudent, "BC-UNIQUE-" + tag, 48);
+
+        mvc.perform(get("/api/v1/loans").param("search", "tin whistle " + tag).header("Authorization", librarian))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(byTitle.getId()));
+        mvc.perform(get("/api/v1/loans").param("search", "bc-unique-" + tag).header("Authorization", librarian))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(byBarcode.getId()));
+    }
+
+    @Test
+    void searchingLoansRespectsTheScopeFilter() throws Exception {
+        String tag = "Sc" + SEQ.incrementAndGet();
+        User pat = named("Pat Scopely " + tag);
+        BorrowRecord late = loan(book(), pat, -48);
+        BorrowRecord inTime = loan(book(), pat, 48);
+        BorrowRecord returned = loan(book(), pat, 48);
+        returned.markReturned(Instant.now());
+        loans.saveAndFlush(returned);
+
+        mvc.perform(get("/api/v1/loans").param("search", "scopely " + tag).param("scope", "ALL")
+                        .header("Authorization", librarian))
+                .andExpect(jsonPath("$.totalElements").value(3));
+        mvc.perform(get("/api/v1/loans").param("search", "scopely " + tag).param("scope", "ACTIVE")
+                        .header("Authorization", librarian))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[?(@.id==" + returned.getId() + ")]").doesNotExist());
+        mvc.perform(get("/api/v1/loans").param("search", "scopely " + tag).param("scope", "OVERDUE")
+                        .header("Authorization", librarian))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value(late.getId()))
+                .andExpect(jsonPath("$.content[?(@.id==" + inTime.getId() + ")]").doesNotExist());
+    }
+
+    @Test
+    void aBlankSearchIsIgnoredAndNoMatchGivesAnEmptyPage() throws Exception {
+        loan(book(), student, 48);
+
+        mvc.perform(get("/api/v1/loans").param("search", "   ").param("scope", "ACTIVE")
+                        .header("Authorization", librarian))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+        mvc.perform(get("/api/v1/loans").param("search", "no such borrower anywhere at all")
+                        .header("Authorization", librarian))
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    void aStudentCannotSearchEveryonesLoans() throws Exception {
+        loan(book(), student, 48);
+
+        mvc.perform(get("/api/v1/loans").param("search", "Test STUDENT").header("Authorization", studentToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/loans").param("search", "Test STUDENT")).andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -65,13 +65,17 @@ public class LoanController {
         return borrowing.allowance(caller.id());
     }
 
-    /** Staff: every loan, or only active or overdue ones, optionally for one student. */
+    /**
+     * Staff: every loan, or only active or overdue ones, optionally for one student. {@code search}
+     * matches the student's name, the book's title or the copy barcode.
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public PageResponse<LoanResponse> list(@RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "ALL") LoanScope scope,
+            @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return borrowing.list(userId, scope, pageable(page, size));
+        return borrowing.list(userId, scope, search, pageable(page, size));
     }
 
     @GetMapping("/{id}")

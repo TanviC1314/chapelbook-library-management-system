@@ -103,6 +103,15 @@ export default function MyFinesPage() {
                 </li>
               ))}
             </ul>
+            <p
+              className="border-t border-slate-100 px-5 py-3 text-right text-sm text-slate-500"
+              aria-label="Page total"
+            >
+              Page total:{' '}
+              <span className="font-semibold text-slate-700">
+                {formatMoney(fines.data.content.reduce((s, f) => s + f.amount, 0))}
+              </span>
+            </p>
             <Pagination
               page={fines.data.page}
               totalPages={fines.data.totalPages}

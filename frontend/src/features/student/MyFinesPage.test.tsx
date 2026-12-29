@@ -82,4 +82,14 @@ describe('MyFinesPage', () => {
     expect(await screen.findByText('Something went wrong on our side.')).toBeInTheDocument()
     expect(await screen.findByText('Clean Code')).toBeInTheDocument()
   })
+
+  it('shows the total of the fines on the current page', async () => {
+    renderPage(
+      { unpaid: 1.5, borrowingBlockedAbove: 5, blocked: false },
+      json(page([makeFine({ amount: 1.5 }), makeFine({ id: 81, bookTitle: 'Other book', amount: 2 })])),
+    )
+
+    await screen.findByText('Clean Code')
+    expect(screen.getByLabelText('Page total')).toHaveTextContent('€3.50')
+  })
 })

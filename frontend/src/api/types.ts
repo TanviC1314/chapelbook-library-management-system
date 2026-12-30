@@ -102,6 +102,8 @@ export interface Loan {
   copyBarcode: string
   userId: number
   userName: string
+  /** The borrower's email address. Only the borrower and staff can read a loan, so this is never someone else's. */
+  userEmail: string
   borrowedAt: string
   dueAt: string
   returnedAt: string | null

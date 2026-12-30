@@ -50,6 +50,7 @@ export function makeLoan(overrides: Partial<Loan> = {}): Loan {
     copyBarcode: 'CB-0001',
     userId: 1,
     userName: 'Test student',
+    userEmail: 'test.student@example.com',
     borrowedAt: '2030-03-01T09:00:00Z',
     dueAt: '2030-03-15T09:00:00Z',
     returnedAt: null,

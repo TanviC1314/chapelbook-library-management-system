@@ -1,7 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { loansApi } from '../../api/circulation'
+import type { Loan } from '../../api/types'
+import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { TextField } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -9,9 +12,32 @@ import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { formatDate, formatMoney } from '../../lib/format'
+import { downloadOverdueCsv } from '../../lib/overdueCsv'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
 
 const PAGE_SIZE = 15
+// The export is the whole chasing list, not the page on screen, so it walks the listing a page at a time.
+const EXPORT_PAGE_SIZE = 100
+const EXPORT_MAX_PAGES = 20
+
+/**
+ * Every overdue loan the current search matches, read straight from the API rather than from what is
+ * on screen, so the exported list is the whole chase list and not just the first fifteen rows.
+ */
+async function fetchAllOverdue(search: string): Promise<Loan[]> {
+  const all: Loan[] = []
+  for (let page = 0; page < EXPORT_MAX_PAGES; page += 1) {
+    const result = await loansApi.list({
+      scope: 'OVERDUE',
+      search: search || undefined,
+      page,
+      size: EXPORT_PAGE_SIZE,
+    })
+    all.push(...result.content)
+    if (page >= result.totalPages - 1) break
+  }
+  return all
+}
 
 /** All current loans so staff can see who has what out and spot overdue items at a glance. */
 export default function StaffLoansPage() {
@@ -22,6 +48,8 @@ export default function StaffLoansPage() {
 
   const [searchText, setSearchText] = useState(search)
   const debouncedSearch = useDebouncedValue(searchText, 300)
+  const [exporting, setExporting] = useState(false)
+  const [exportFailed, setExportFailed] = useState(false)
 
   function setFilter(next: { overdueOnly?: boolean; page?: number; q?: string }) {
     const p = new URLSearchParams()
@@ -41,6 +69,18 @@ export default function StaffLoansPage() {
     // setFilter() is recreated every render; only a change in the debounced text should trigger this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch])
+
+  async function exportOverdue() {
+    setExporting(true)
+    setExportFailed(false)
+    try {
+      downloadOverdueCsv(await fetchAllOverdue(search))
+    } catch {
+      setExportFailed(true)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const loans = useQuery({
     queryKey: ['staff-loans', { overdueOnly, search, page }],
@@ -95,7 +135,19 @@ export default function StaffLoansPage() {
         >
           Overdue only
         </button>
+        {overdueOnly && (
+          <Button variant="secondary" onClick={exportOverdue} loading={exporting} className="ml-auto">
+            {!exporting && <Download className="h-4 w-4" aria-hidden="true" />}
+            {exporting ? 'Preparing…' : 'Download chasing list (CSV)'}
+          </Button>
+        )}
       </div>
+
+      {exportFailed && (
+        <p className="mb-4 text-sm text-red-700" role="alert">
+          The chasing list could not be downloaded. Please try again.
+        </p>
+      )}
 
       <Card className="p-0 [&>div]:p-0">
         {loans.isPending ? (
@@ -135,6 +187,13 @@ export default function StaffLoansPage() {
                     <p className="text-sm text-slate-600">
                       {loan.userName} · copy {loan.copyBarcode} · due {formatDate(loan.dueAt)}
                     </p>
+                    {loan.status === 'OVERDUE' && (
+                      <p className="text-sm text-slate-600">
+                        <a href={`mailto:${loan.userEmail}`} className="text-brand-700 hover:underline">
+                          {loan.userEmail}
+                        </a>
+                      </p>
+                    )}
                     {loan.accruedFine != null && (
                       <p className="text-sm text-red-700">
                         Late fine so far {formatMoney(loan.accruedFine)}

@@ -14,6 +14,10 @@ import java.time.Instant;
  * see what the delay is costing. It is null unless the loan is open and late. {@code accruedFineCapped} says
  * whether that amount has reached the per-loan cap, so a page can stop promising it will grow further; it is
  * null whenever {@code accruedFine} is.
+ *
+ * <p>{@code userEmail} is the borrower's email address, so staff chasing an overdue book can reach the
+ * student without looking them up in the user list. Only the borrower and staff can ever read a loan, so
+ * this exposes no address a caller could not already see.
  */
 public record LoanResponse(
         Long id,
@@ -22,6 +26,7 @@ public record LoanResponse(
         String copyBarcode,
         Long userId,
         String userName,
+        String userEmail,
         Instant borrowedAt,
         Instant dueAt,
         Instant returnedAt,
@@ -43,7 +48,8 @@ public record LoanResponse(
         Boolean accruedFineCapped = accruedFine == null ? null
                 : accruedFine.compareTo(maxFinePerLoan) >= 0;
         return new LoanResponse(loan.getId(), loan.getCopy().getBook().getId(), loan.getCopy().getBook().getTitle(),
-                loan.getCopy().getBarcode(), loan.getUser().getId(), loan.getUser().getFullName(), loan.getBorrowedAt(),
+                loan.getCopy().getBarcode(), loan.getUser().getId(), loan.getUser().getFullName(),
+                loan.getUser().getEmail(), loan.getBorrowedAt(),
                 loan.getDueAt(), loan.getReturnedAt(), loan.getRenewalCount(), renewalsLeft, status, fineAmount,
                 accruedFine, accruedFineCapped);
     }

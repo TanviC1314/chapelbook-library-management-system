@@ -372,4 +372,38 @@ class LoanQueryIntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/loans/" + loan.getId()).header("Authorization", librarian)).andExpect(status().isOk());
     }
+
+    // ------------------------------------------------- borrower contact details
+
+    @Test
+    void theStaffLoanListingCarriesTheBorrowersEmailSoOverdueBooksCanBeChased() throws Exception {
+        loan(book(), student, -48);
+
+        mvc.perform(get("/api/v1/loans").param("scope", "OVERDUE").header("Authorization", librarian))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].userName").value(student.getFullName()))
+                .andExpect(jsonPath("$.content[0].userEmail").value(student.getEmail()));
+    }
+
+    @Test
+    void aStudentSeesOnlyTheirOwnEmailOnTheirOwnLoans() throws Exception {
+        loan(book(), student, 48);
+        loan(book(), otherStudent, 48);
+
+        mvc.perform(get("/api/v1/loans/mine").header("Authorization", studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].userEmail").value(student.getEmail()));
+    }
+
+    @Test
+    void anotherStudentsLoanNeverRevealsTheirEmail() throws Exception {
+        BorrowRecord theirs = loan(book(), otherStudent, 48);
+
+        mvc.perform(get("/api/v1/loans/" + theirs.getId()).header("Authorization", studentToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/loans/" + theirs.getId()).header("Authorization", librarian))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userEmail").value(otherStudent.getEmail()));
+    }
 }

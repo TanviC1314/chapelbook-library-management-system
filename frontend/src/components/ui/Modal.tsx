@@ -12,19 +12,21 @@ export function Modal({ title, onClose, children }: ModalProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
+  // Focus moves in when the dialog opens and back where it came from when it closes — once each, however
+  // often the dialog re-renders, so a re-render while someone is typing never snatches the caret away.
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null
     const firstField = panelRef.current?.querySelector<HTMLElement>('input, select, textarea, button:not([data-close])')
     firstField?.focus()
+    return () => previouslyFocused?.focus()
+  }, [])
 
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      previouslyFocused?.focus()
-    }
+    return () => document.removeEventListener('keydown', onKeyDown)
   }, [onClose])
 
   return (

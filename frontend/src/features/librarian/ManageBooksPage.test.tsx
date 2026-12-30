@@ -198,6 +198,9 @@ describe('Categories modal', () => {
     expect(await within(dialog).findByText('History')).toBeInTheDocument()
 
     await userEvent.type(within(dialog).getByLabelText('Name'), 'Poetry')
+    // The whole name must have landed in the field before it is submitted, or the assertion on the
+    // request body races the typing when the suite is busy.
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Poetry')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Add category' }))
 
     expect(await screen.findByText('Added the category “Poetry”.')).toBeInTheDocument()
@@ -211,6 +214,7 @@ describe('Categories modal', () => {
     expect(within(dialog).getByLabelText('Name')).toHaveValue('History')
     await userEvent.clear(within(dialog).getByLabelText('Name'))
     await userEvent.type(within(dialog).getByLabelText('Name'), 'World history')
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('World history')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('Renamed to “World history”.')).toBeInTheDocument()

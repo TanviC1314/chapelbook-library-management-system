@@ -113,6 +113,10 @@ public interface BorrowRecordRepository extends JpaRepository<BorrowRecord, Long
     /** How many copies of this title are out on loan right now. */
     long countByCopyBookIdAndReturnedAtIsNull(Long bookId);
 
+    /** The open loans of every copy of this title, with the borrower, in one query. */
+    @EntityGraph(attributePaths = {"copy", "user"})
+    List<BorrowRecord> findByCopyBookIdAndReturnedAtIsNull(Long bookId);
+
     /** The soonest due date among the open loans of this title's copies; empty when no copy is out. */
     @Query("select min(b.dueAt) from BorrowRecord b where b.returnedAt is null and b.copy.book.id = :bookId")
     Optional<Instant> findEarliestDueAtForBook(@Param("bookId") Long bookId);

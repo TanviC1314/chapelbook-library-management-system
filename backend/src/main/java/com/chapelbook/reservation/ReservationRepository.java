@@ -34,6 +34,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @EntityGraph(attributePaths = {"user"})
     Optional<Reservation> findByCopyIdAndStatus(Long copyId, ReservationStatus status);
 
+    /** Who every held copy of this title is being kept for, with the student, in one query. */
+    @EntityGraph(attributePaths = {"user", "copy"})
+    List<Reservation> findByBookIdAndStatus(Long bookId, ReservationStatus status);
+
     long countByUserIdAndStatusIn(Long userId, Collection<ReservationStatus> statuses);
 
     @EntityGraph(attributePaths = {"book", "user", "copy"})

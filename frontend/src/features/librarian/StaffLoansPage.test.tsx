@@ -283,6 +283,16 @@ describe('StaffLoansPage', () => {
     expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument()
   })
 
+  it('pressing "/" focuses the search input', async () => {
+    const user = userEvent.setup()
+    renderPage({ 'GET /loans': json(page([makeLoan()])) })
+    await screen.findByText('Clean Code')
+
+    await user.keyboard('/')
+
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveFocus()
+  })
+
   it('shows a copy-email button on overdue loan rows', async () => {
     const user = userEvent.setup()
     vi.stubGlobal('navigator', {

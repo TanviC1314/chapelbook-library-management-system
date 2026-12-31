@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { loansApi } from '../../api/circulation'
 import type { Loan } from '../../api/types'
@@ -15,6 +15,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import { formatDate, formatMoney } from '../../lib/format'
 import { downloadOverdueCsv } from '../../lib/overdueCsv'
 import { useDebouncedValue } from '../../lib/useDebouncedValue'
+import { useFocusShortcut } from '../../lib/useFocusShortcut'
 
 const PAGE_SIZE = 15
 // The export is the whole chasing list, not the page on screen, so it walks the listing a page at a time.
@@ -49,6 +50,8 @@ export default function StaffLoansPage() {
 
   const [searchText, setSearchText] = useState(search)
   const debouncedSearch = useDebouncedValue(searchText, 300)
+  const searchRef = useRef<HTMLInputElement>(null)
+  useFocusShortcut(searchRef, '/')
   const [exporting, setExporting] = useState(false)
   const [exportFailed, setExportFailed] = useState(false)
 
@@ -106,6 +109,7 @@ export default function StaffLoansPage() {
             placeholder="Student, title or barcode"
             value={searchText}
             onChange={(event) => setSearchText(event.target.value)}
+            ref={searchRef}
           />
         </div>
       </Card>

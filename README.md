@@ -173,7 +173,7 @@ it, call `POST /api/v1/auth/login`, copy the `accessToken`, press **Authorize** 
 | `GET /api/v1/books/{id}/next-return` (when the first copy on loan is due back) | any signed-in user |
 | `GET /api/v1/books/{id}/my-history` (whether the caller has borrowed this title before) | student |
 | `POST`, `PUT`, `DELETE /api/v1/books` | librarian, admin |
-| `GET`, `POST /api/v1/books/{id}/copies`, `PATCH /api/v1/copies/{id}` | librarian, admin |
+| `GET`, `POST /api/v1/books/{id}/copies`, `PATCH /api/v1/copies/{id}` (each copy names the student who has it) | librarian, admin |
 | `POST /api/v1/reservations`, `GET /api/v1/reservations/mine` | student |
 | `GET /api/v1/reservations` (filter by status) | librarian, admin |
 | `GET`, `DELETE /api/v1/reservations/{id}` (cancel) | owner, or librarian and admin |

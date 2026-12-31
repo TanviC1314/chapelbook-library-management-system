@@ -282,4 +282,19 @@ describe('StaffLoansPage', () => {
     expect(await screen.findByRole('link', { name: 'ann@example.com' })).toHaveAttribute('href', 'mailto:ann@example.com')
     expect(screen.queryByText('bob@example.com')).not.toBeInTheDocument()
   })
+
+  it('shows a copy-email button on overdue loan rows', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined), readText: vi.fn().mockResolvedValue('test.student@example.com') },
+    })
+    renderPage({
+      'GET /loans': json(page([makeLoan({ status: 'OVERDUE', userEmail: 'test.student@example.com' })])),
+    })
+
+    await screen.findByRole('button', { name: 'Copy email test.student@example.com' })
+    await user.click(screen.getByRole('button', { name: 'Copy email test.student@example.com' }))
+
+    expect(await navigator.clipboard.readText()).toBe('test.student@example.com')
+  })
 })

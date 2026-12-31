@@ -189,10 +189,11 @@ export default function StaffLoansPage() {
                       {loan.userName} · copy {loan.copyBarcode} · due {formatDate(loan.dueAt)}
                     </p>
                     {loan.status === 'OVERDUE' && (
-                      <p className="text-sm text-slate-600">
+                      <p className="flex flex-wrap items-center gap-1 text-sm text-slate-600">
                         <a href={`mailto:${loan.userEmail}`} className="text-brand-700 hover:underline">
                           {loan.userEmail}
                         </a>
+                        <CopyButton value={loan.userEmail} label={`Copy email ${loan.userEmail}`} />
                       </p>
                     )}
                     {loan.accruedFine != null && (

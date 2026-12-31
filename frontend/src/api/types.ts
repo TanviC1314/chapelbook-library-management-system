@@ -49,12 +49,31 @@ export interface Book {
 
 export type CopyStatus = 'AVAILABLE' | 'ON_LOAN' | 'HELD' | 'LOST' | 'WITHDRAWN'
 
+/**
+ * Who a copy is with, on the staff copies list. `LOAN` means a student has it out, `HOLD` that it is on the
+ * hold shelf waiting to be collected. `since` is when that started and `until` the deadline it runs to (the
+ * due date, or the end of the collection window). Only staff ever read a copy, so this names no student a
+ * caller could not already see on the loans page.
+ */
+export interface CopyHolder {
+  kind: 'LOAN' | 'HOLD'
+  userId: number
+  userName: string
+  userEmail: string
+  since: string
+  until: string
+  /** Only ever true for a loan that is already past its due date. */
+  overdue: boolean
+}
+
 export interface Copy {
   id: number
   bookId: number
   barcode: string
   status: CopyStatus
   shelfLocation: string | null
+  /** The student the copy is with; null whenever nobody has it. */
+  holder: CopyHolder | null
 }
 
 export interface ShelfLocation {

@@ -20,6 +20,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/States'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { useToast } from '../../components/ui/Toast'
+import { describeHolder } from '../../lib/copyHolder'
 
 const copySchema = z.object({
   barcode: z.string().trim().min(1, 'Barcode is required').max(64, 'Barcode must be at most 64 characters'),
@@ -49,10 +50,34 @@ const explanations: Record<StaffStatus, { title: string; message: string; confir
   },
 }
 
+/** What stands in the way of changing this copy's status by hand, when the holder line does not already say. */
 function lockedReason(status: CopyStatus): string | null {
   if (status === 'ON_LOAN') return 'On loan: take it back at the issue and return desk.'
   if (status === 'HELD') return 'Held for a student who reserved it.'
   return null
+}
+
+/**
+ * Who the copy is with. A librarian asked "who has this one?" had to go to the loans page and search for
+ * the barcode; the answer now sits in the row, with the student's address so they can be chased.
+ */
+function HolderCell({ copy }: { copy: Copy }) {
+  const line = describeHolder(copy)
+  if (!line || !copy.holder) return <span className="text-slate-400">—</span>
+  return (
+    <div className="min-w-0">
+      <p className="text-slate-900">
+        <span className="text-slate-500">{line.lead} </span>
+        {copy.holder.userName}
+      </p>
+      <p className="truncate">
+        <a href={`mailto:${copy.holder.userEmail}`} className="text-brand-700 hover:underline">
+          {copy.holder.userEmail}
+        </a>
+      </p>
+      <p className={line.late ? 'text-red-700' : 'text-slate-500'}>{line.detail}</p>
+    </div>
+  )
 }
 
 export default function CopiesPage() {
@@ -124,11 +149,12 @@ export default function CopiesPage() {
           <EmptyState title="This title has no copies yet" message="Add a copy so students can borrow or reserve it." action={<Button onClick={() => setAdding(true)}>Add a copy</Button>} />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-left text-sm">
+            <table className="w-full min-w-[48rem] text-left text-sm">
               <thead className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th scope="col" className="px-5 py-3 font-medium">Barcode</th>
                   <th scope="col" className="px-3 py-3 font-medium">Status</th>
+                  <th scope="col" className="px-3 py-3 font-medium">With</th>
                   <th scope="col" className="px-3 py-3 font-medium">Shelf</th>
                   <th scope="col" className="px-5 py-3 text-right font-medium">Actions</th>
                 </tr>
@@ -146,7 +172,10 @@ export default function CopiesPage() {
                       </td>
                       <td className="px-3 py-3">
                         <StatusBadge status={copy.status} />
-                        {locked && <p className="mt-1 text-xs text-slate-500">{locked}</p>}
+                        {locked && !copy.holder && <p className="mt-1 text-xs text-slate-500">{locked}</p>}
+                      </td>
+                      <td className="px-3 py-3 align-top text-sm text-slate-600">
+                        <HolderCell copy={copy} />
                       </td>
                       <td className="px-3 py-3 text-slate-600">{copy.shelfLocation ?? '—'}</td>
                       <td className="px-5 py-3">

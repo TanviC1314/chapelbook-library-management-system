@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tokenStore } from '../../auth/tokenStore'
+import type { CopyHolder } from '../../api/types'
 import { makeBook, makeCopy } from '../../test/fixtures'
 import { json, makeToken, makeUser, mockApi, problem, renderApp } from '../../test/utils'
 import CopiesPage from './CopiesPage'
@@ -23,6 +24,20 @@ function renderPage(copies: ReturnType<typeof makeCopy>[], routes: Parameters<ty
     { route: '/librarian/books/10' },
   )
   return api
+}
+
+
+function holder(overrides: Partial<CopyHolder> = {}): CopyHolder {
+  return {
+    kind: 'LOAN',
+    userId: 7,
+    userName: 'Ada Lovelace',
+    userEmail: 'ada@example.com',
+    since: '2030-02-19T10:00:00Z',
+    until: '2030-03-08T10:00:00Z',
+    overdue: false,
+    ...overrides,
+  }
 }
 
 describe('CopiesPage', () => {
@@ -155,6 +170,39 @@ describe('CopiesPage', () => {
 
     expect(await screen.findByText(/cannot be changed here/)).toBeInTheDocument()
     await waitFor(() => expect(api.callsTo('GET', '/books/10/copies').length).toBeGreaterThan(1))
+  })
+
+  it('names the student a copy is on loan to, with a way to reach them', async () => {
+    renderPage([makeCopy({ status: 'ON_LOAN', holder: holder() })])
+
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument()
+    expect(screen.getByText('On loan to')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'ada@example.com' })).toHaveAttribute('href', 'mailto:ada@example.com')
+    // The row now says who has it, so the generic "take it back at the desk" note is no longer needed.
+    expect(screen.queryByText('On loan: take it back at the issue and return desk.')).not.toBeInTheDocument()
+  })
+
+  it('names the student a held copy is waiting for and when they must collect it', async () => {
+    renderPage([makeCopy({ status: 'HELD', holder: holder({ kind: 'HOLD', userName: 'Grace Hopper' }) })])
+
+    expect(await screen.findByText('Grace Hopper')).toBeInTheDocument()
+    expect(screen.getByText('Held for')).toBeInTheDocument()
+    expect(screen.getByText(/to collect by/)).toBeInTheDocument()
+  })
+
+  it('leaves the holder column empty for a copy nobody has', async () => {
+    renderPage([makeCopy({ status: 'AVAILABLE' }), makeCopy({ id: 101, barcode: 'CB-0002', status: 'LOST' })])
+
+    await screen.findByText('CB-0001')
+    expect(screen.queryByText('On loan to')).not.toBeInTheDocument()
+    expect(screen.queryByText('Held for')).not.toBeInTheDocument()
+  })
+
+  it('still explains why a copy that is out cannot be changed when the loan behind it is unknown', async () => {
+    renderPage([makeCopy({ status: 'ON_LOAN', holder: null })])
+
+    expect(await screen.findByText('On loan: take it back at the issue and return desk.')).toBeInTheDocument()
+    expect(screen.queryByText('On loan to')).not.toBeInTheDocument()
   })
 
   it('has an empty state and an error state', async () => {

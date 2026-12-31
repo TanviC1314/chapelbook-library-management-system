@@ -23,7 +23,7 @@ export function makeBook(overrides: Partial<Book> = {}): Book {
 }
 
 export function makeCopy(overrides: Partial<Copy> = {}): Copy {
-  return { id: 100, bookId: 10, barcode: 'CB-0001', status: 'AVAILABLE', shelfLocation: 'A1', ...overrides }
+  return { id: 100, bookId: 10, barcode: 'CB-0001', status: 'AVAILABLE', shelfLocation: 'A1', holder: null, ...overrides }
 }
 
 export function makeReservation(overrides: Partial<Reservation> = {}): Reservation {

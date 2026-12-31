@@ -70,7 +70,7 @@ describe('StaffLoansPage', () => {
     })
 
     expect(await screen.findByText('Clean Code')).toBeInTheDocument()
-    expect(screen.getByText(/Ann · copy CB-01 · due/)).toBeInTheDocument()
+    expect(screen.getByText(/Ann · copy CB-01/)).toBeInTheDocument()
   })
 
   it('sends scope=ACTIVE by default', async () => {
@@ -306,5 +306,20 @@ describe('StaffLoansPage', () => {
     await user.click(screen.getByRole('button', { name: 'Copy email test.student@example.com' }))
 
     expect(await navigator.clipboard.readText()).toBe('test.student@example.com')
+  })
+
+  it('shows a copy-barcode button on every loan row', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined), readText: vi.fn().mockResolvedValue('BC-99') },
+    })
+    renderPage({
+      'GET /loans': json(page([makeLoan({ copyBarcode: 'BC-99' })])),
+    })
+
+    await screen.findByRole('button', { name: 'Copy barcode BC-99' })
+    await user.click(screen.getByRole('button', { name: 'Copy barcode BC-99' }))
+
+    expect(await navigator.clipboard.readText()).toBe('BC-99')
   })
 })

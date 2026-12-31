@@ -189,8 +189,10 @@ export default function StaffLoansPage() {
                 <li key={loan.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                   <div className="min-w-0">
                     <p className="font-medium text-slate-900">{loan.bookTitle}</p>
-                    <p className="text-sm text-slate-600">
-                      {loan.userName} · copy {loan.copyBarcode} · due {formatDate(loan.dueAt)}
+                    <p className="flex flex-wrap items-center gap-1 text-sm text-slate-600">
+                      {loan.userName} · copy {loan.copyBarcode}
+                      <CopyButton value={loan.copyBarcode} label={`Copy barcode ${loan.copyBarcode}`} />
+                      · due {formatDate(loan.dueAt)}
                     </p>
                     {loan.status === 'OVERDUE' && (
                       <p className="flex flex-wrap items-center gap-1 text-sm text-slate-600">

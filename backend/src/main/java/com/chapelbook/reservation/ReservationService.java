@@ -18,7 +18,9 @@ import com.chapelbook.user.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -168,13 +170,15 @@ public class ReservationService {
 
     @Transactional(readOnly = true)
     public PageResponse<ReservationResponse> mine(long userId, Pageable pageable) {
-        return PageResponse.of(reservations.findByUserId(userId, pageable), this::toResponse);
+        Map<Long, List<Instant>> dueDates = new HashMap<>();
+        return PageResponse.of(reservations.findByUserId(userId, pageable), r -> toResponse(r, dueDates));
     }
 
     @Transactional(readOnly = true)
     public PageResponse<ReservationResponse> list(ReservationStatus status, Pageable pageable) {
         var page = status == null ? reservations.findAll(pageable) : reservations.findByStatus(status, pageable);
-        return PageResponse.of(page, this::toResponse);
+        Map<Long, List<Instant>> dueDates = new HashMap<>();
+        return PageResponse.of(page, r -> toResponse(r, dueDates));
     }
 
     // ------------------------------------------------------------------ internals
@@ -235,11 +239,21 @@ public class ReservationService {
     }
 
     private ReservationResponse toResponse(Reservation reservation) {
-        Long position = null;
-        if (reservation.getStatus() == ReservationStatus.PENDING) {
-            position = reservations.countPendingAhead(reservation.getBook().getId(), reservation.getReservedAt(),
-                    reservation.getId()) + 1;
+        return toResponse(reservation, new HashMap<>());
+    }
+
+    /**
+     * {@code dueDatesByBook} caches the open loans' due dates per title, so a page of reservations for the
+     * same book asks the database once rather than once per row.
+     */
+    private ReservationResponse toResponse(Reservation reservation, Map<Long, List<Instant>> dueDatesByBook) {
+        if (reservation.getStatus() != ReservationStatus.PENDING) {
+            return ReservationResponse.from(reservation, null, null);
         }
-        return ReservationResponse.from(reservation, position);
+        long bookId = reservation.getBook().getId();
+        long position = reservations.countPendingAhead(bookId, reservation.getReservedAt(), reservation.getId()) + 1;
+        List<Instant> dueDates = dueDatesByBook.computeIfAbsent(bookId, loans::findOpenDueDatesForBook);
+        Instant expected = dueDates.size() >= position ? dueDates.get((int) position - 1) : null;
+        return ReservationResponse.from(reservation, position, expected);
     }
 }

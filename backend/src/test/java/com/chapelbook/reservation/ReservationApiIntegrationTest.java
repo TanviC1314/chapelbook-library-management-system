@@ -10,12 +10,17 @@ import com.chapelbook.book.Book;
 import com.chapelbook.book.BookCopy;
 import com.chapelbook.book.BookCopyRepository;
 import com.chapelbook.book.BookRepository;
+import com.chapelbook.book.CopyStatus;
+import com.chapelbook.borrowing.BorrowRecord;
+import com.chapelbook.borrowing.BorrowRecordRepository;
 import com.chapelbook.category.Category;
 import com.chapelbook.category.CategoryRepository;
 import com.chapelbook.support.PostgresTestContainerConfig;
 import com.chapelbook.support.TestAuth;
 import com.chapelbook.user.Role;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +53,8 @@ class ReservationApiIntegrationTest {
     private BookRepository books;
     @Autowired
     private BookCopyRepository copies;
+    @Autowired
+    private BorrowRecordRepository loans;
 
     private Category category;
     private String student;
@@ -102,6 +109,34 @@ class ReservationApiIntegrationTest {
                 .andExpect(jsonPath("$.status").value("PENDING"))
                 .andExpect(jsonPath("$.queuePosition").value(2))
                 .andExpect(jsonPath("$.copyBarcode").doesNotExist());
+    }
+
+    @Test
+    void aWaitingStudentSeesWhenTheCopyComingToThemIsDueBack() throws Exception {
+        Book book = book(1);
+        BookCopy copy = copies.findByBookIdOrderByBarcode(book.getId()).get(0);
+        copy.setStatus(CopyStatus.ON_LOAN);
+        copies.saveAndFlush(copy);
+        Instant dueAt = Instant.now().plus(7, ChronoUnit.DAYS);
+        loans.saveAndFlush(new BorrowRecord(copy, auth.createUser(Role.STUDENT), auth.createUser(Role.LIBRARIAN), null,
+                Instant.now(), dueAt));
+
+        reserve(student, book.getId())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.queuePosition").value(1))
+                .andExpect(jsonPath("$.expectedAvailableAt").isNotEmpty());
+        mvc.perform(get("/api/v1/reservations/mine").header("Authorization", student))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].expectedAvailableAt").isNotEmpty());
+    }
+
+    @Test
+    void aQueuedReservationWithNoCopyOutCarriesNoExpectedDate() throws Exception {
+        reserve(student, book(0).getId())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.expectedAvailableAt").doesNotExist());
     }
 
     @Test

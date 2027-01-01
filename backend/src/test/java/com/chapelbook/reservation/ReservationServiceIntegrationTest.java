@@ -222,6 +222,105 @@ class ReservationServiceIntegrationTest {
                 .isInstanceOf(ConflictException.class).hasMessageContaining("cancelled");
     }
 
+    // ------------------------------------------------------- when a waiting student can expect a copy
+
+    /** Puts every copy of the title out on loan, due in the given number of days, in that order. */
+    private void lendEveryCopy(Book book, int... dueInDays) {
+        var all = copies.findByBookIdOrderByBarcode(book.getId());
+        assertThat(all).hasSize(dueInDays.length);
+        Instant now = Instant.now();
+        for (int i = 0; i < dueInDays.length; i++) {
+            BookCopy copy = all.get(i);
+            copy.setStatus(CopyStatus.ON_LOAN);
+            copies.saveAndFlush(copy);
+            loans.saveAndFlush(new BorrowRecord(copy, librarian, librarian, null, now,
+                    now.plus(dueInDays[i], ChronoUnit.DAYS)));
+        }
+    }
+
+    private static void assertDueInDays(Instant actual, int days) {
+        assertThat(actual).isBetween(Instant.now().plus(days, ChronoUnit.DAYS).minus(Duration.ofMinutes(1)),
+                Instant.now().plus(days, ChronoUnit.DAYS).plus(Duration.ofMinutes(1)));
+    }
+
+    @Test
+    void eachWaitingStudentIsToldWhenTheCopyComingToThemIsDueBack() {
+        Book book = book(2);
+        lendEveryCopy(book, 10, 3);
+
+        ReservationResponse first = service.reserve(ann.getId(), book.getId());
+        ReservationResponse second = service.reserve(bob.getId(), book.getId());
+
+        assertThat(first.queuePosition()).isEqualTo(1);
+        assertDueInDays(first.expectedAvailableAt(), 3);
+        assertThat(second.queuePosition()).isEqualTo(2);
+        assertDueInDays(second.expectedAvailableAt(), 10);
+    }
+
+    @Test
+    void aStudentWaitingBehindEveryCopyThatIsOutIsGivenNoDate() {
+        Book book = book(1);
+        lendEveryCopy(book, 5);
+        service.reserve(ann.getId(), book.getId());
+
+        ReservationResponse behind = service.reserve(bob.getId(), book.getId());
+
+        assertThat(behind.queuePosition()).isEqualTo(2);
+        assertThat(behind.expectedAvailableAt()).isNull();
+    }
+
+    @Test
+    void aTitleWithNoCopyOutOnLoanGivesTheQueueNoDate() {
+        ReservationResponse waiting = service.reserve(ann.getId(), book(0).getId());
+
+        assertThat(waiting.status()).isEqualTo(ReservationStatus.PENDING);
+        assertThat(waiting.expectedAvailableAt()).isNull();
+    }
+
+    @Test
+    void aHeldOrFinishedReservationCarriesNoExpectedDate() {
+        Book book = book(1);
+        ReservationResponse held = service.reserve(ann.getId(), book.getId());
+
+        assertThat(held.status()).isEqualTo(ReservationStatus.READY);
+        assertThat(held.expectedAvailableAt()).isNull();
+
+        ReservationResponse cancelled = service.cancel(held.id(), as(ann));
+        assertThat(cancelled.expectedAvailableAt()).isNull();
+    }
+
+    @Test
+    void theExpectedDateMovesForwardWhenSomebodyAheadInTheQueueDropsOut() {
+        Book book = book(2);
+        lendEveryCopy(book, 4, 20);
+        ReservationResponse first = service.reserve(ann.getId(), book.getId());
+        ReservationResponse second = service.reserve(bob.getId(), book.getId());
+        ReservationResponse third = service.reserve(cat.getId(), book.getId());
+
+        assertDueInDays(second.expectedAvailableAt(), 20);
+        assertThat(third.expectedAvailableAt()).isNull();
+
+        service.cancel(first.id(), as(ann));
+
+        assertDueInDays(service.get(second.id(), as(bob)).expectedAvailableAt(), 4);
+        assertDueInDays(service.get(third.id(), as(cat)).expectedAvailableAt(), 20);
+    }
+
+    @Test
+    void theStudentsOwnListCarriesTheExpectedDateForEveryTitleTheyWaitFor() {
+        Book first = book(1);
+        lendEveryCopy(first, 6);
+        Book second = book(1);
+        lendEveryCopy(second, 9);
+        service.reserve(ann.getId(), first.getId());
+        service.reserve(ann.getId(), second.getId());
+
+        var mine = service.mine(ann.getId(), org.springframework.data.domain.PageRequest.of(0, 20));
+
+        assertThat(mine.content()).hasSize(2);
+        assertThat(mine.content()).allSatisfy(r -> assertThat(r.expectedAvailableAt()).isNotNull());
+    }
+
     // ------------------------------------------------------------------ expiry
 
     private Reservation makeHoldOverdue(ReservationResponse held) {

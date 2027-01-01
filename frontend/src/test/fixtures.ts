@@ -38,6 +38,7 @@ export function makeReservation(overrides: Partial<Reservation> = {}): Reservati
     readyUntil: null,
     copyBarcode: null,
     queuePosition: 1,
+    expectedAvailableAt: null,
     ...overrides,
   }
 }

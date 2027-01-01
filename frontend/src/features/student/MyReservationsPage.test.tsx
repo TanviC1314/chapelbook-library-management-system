@@ -44,6 +44,40 @@ describe('MyReservationsPage', () => {
     expect(screen.getByText('In the queue')).toBeInTheDocument()
   })
 
+  it('tells a waiting student when the copy coming to them is due back', async () => {
+    renderPage({
+      'GET /reservations/mine': json(
+        page([makeReservation({ id: 1, bookTitle: 'Waiting book', status: 'PENDING', queuePosition: 2, expectedAvailableAt: '2030-03-08T09:00:00Z' })]),
+      ),
+    })
+
+    const line = await screen.findByText(/You are number 2 in the queue\./)
+    expect(line).toHaveTextContent('The copy coming to you is due back on')
+    expect(line).toHaveTextContent('2030')
+  })
+
+  it('says a copy is overdue rather than naming a date that has gone', async () => {
+    renderPage({
+      'GET /reservations/mine': json(
+        page([makeReservation({ id: 1, bookTitle: 'Late book', status: 'PENDING', queuePosition: 1, expectedAvailableAt: '2020-01-02T09:00:00Z' })]),
+      ),
+    })
+
+    expect(await screen.findByText(/The copy coming to you is overdue, so it should be back any day now\./)).toBeInTheDocument()
+    expect(screen.queryByText(/due back on/)).not.toBeInTheDocument()
+  })
+
+  it('says nothing about a date when the backend has none', async () => {
+    renderPage({
+      'GET /reservations/mine': json(
+        page([makeReservation({ id: 1, bookTitle: 'Waiting book', status: 'PENDING', queuePosition: 5, expectedAvailableAt: null })]),
+      ),
+    })
+
+    expect(await screen.findByText('You are number 5 in the queue.')).toBeInTheDocument()
+    expect(screen.queryByText(/The copy coming to you/)).not.toBeInTheDocument()
+  })
+
   it('only offers cancelling for reservations that are still active', async () => {
     renderPage({
       'GET /reservations/mine': json(

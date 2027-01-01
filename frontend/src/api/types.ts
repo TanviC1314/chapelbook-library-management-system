@@ -110,6 +110,11 @@ export interface Reservation {
   readyUntil: string | null
   copyBarcode: string | null
   queuePosition: number | null
+  /**
+   * When the copy coming to this student is due back: the due date of the queue-position-th copy that is
+   * out on loan. Only set while PENDING, and null when fewer copies are out than students waiting ahead.
+   */
+  expectedAvailableAt: string | null
 }
 
 export type LoanStatus = 'ACTIVE' | 'OVERDUE' | 'RETURNED'

@@ -17,12 +17,25 @@ import { formatDate } from '../../lib/format'
 
 const PAGE_SIZE = 10
 
-function detail(r: Reservation): string {
+/**
+ * How long a waiting student still has to wait, in plain words. The date is the due date of the copy
+ * coming to them, so it holds only if that copy comes back on time: an already-overdue copy says so
+ * rather than naming a date in the past. Nothing is said when the backend has no date, which happens
+ * when fewer copies are out on loan than there are students ahead in the queue.
+ */
+function wait(r: Reservation, now: Date): string {
+  if (!r.expectedAvailableAt) return ''
+  return new Date(r.expectedAvailableAt) < now
+    ? ' The copy coming to you is overdue, so it should be back any day now.'
+    : ` The copy coming to you is due back on ${formatDate(r.expectedAvailableAt)}.`
+}
+
+function detail(r: Reservation, now: Date): string {
   switch (r.status) {
     case 'READY':
       return `A copy (${r.copyBarcode}) is held for you until ${formatDate(r.readyUntil!)}. Collect it from the desk.`
     case 'PENDING':
-      return `You are number ${r.queuePosition} in the queue.`
+      return `You are number ${r.queuePosition} in the queue.${wait(r, now)}`
     case 'FULFILLED':
       return 'You collected this book.'
     case 'EXPIRED':
@@ -39,6 +52,8 @@ export default function MyReservationsPage() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const [toCancel, setToCancel] = useState<Reservation | null>(null)
+  // Fixed for the life of the page, so a re-render cannot flip a date from "due back" to "overdue" mid-list.
+  const [now] = useState(() => new Date())
 
   const reservations = useQuery({
     queryKey: ['my-reservations', { page }],
@@ -121,7 +136,7 @@ export default function MyReservationsPage() {
                         <CopyButton value={r.copyBarcode} label={`Copy barcode ${r.copyBarcode}`} />
                       </p>
                     ) : (
-                      <p className="mt-1 text-sm text-slate-600">{detail(r)}</p>
+                      <p className="mt-1 text-sm text-slate-600">{detail(r, now)}</p>
                     )}
                     <p className="mt-1 text-xs text-slate-400">Reserved on {formatDate(r.reservedAt)}</p>
                   </div>
